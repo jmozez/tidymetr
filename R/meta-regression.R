@@ -404,14 +404,17 @@ check_cor_matrix <- function(cor_matrix, levels, call = caller_env()) {
 
 # Multivariate (multilevel) engine: V = diag(vi) + sum_l sigma2_l K_l.
 mv_engine <- function(yi, vi, X, K, method = "REML", test = "z",
-                      level = 0.95, call = caller_env()) {
+                      level = 0.95, S = NULL, call = caller_env()) {
   k <- length(yi)
   p <- ncol(X)
   if (qr(X)$rank < p) {
     cli::cli_abort("The model matrix is not of full rank.", call = call)
   }
   y <- matrix(yi, ncol = 1)
-  S <- diag(vi, nrow = k)
+  # sampling covariance: diagonal unless correlated errors are given
+  if (is.null(S)) {
+    S <- diag(vi, nrow = k)
+  }
   nll <- function(theta) {
     V <- S
     for (l in seq_along(K)) {

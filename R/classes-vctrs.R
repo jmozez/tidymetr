@@ -460,6 +460,13 @@ print.meta_fit <- function(x, ...) {
     cli::cat_line("# Inference: Hartung-Knapp-Sidik-Jonkman t tests (df = ",
                   info$ddf, ")")
   }
+  if (!is.null(info$robust)) {
+    cli::cat_line(
+      "# Inference: cluster-robust (CR2) t tests with Satterthwaite df; ",
+      info$robust$model, " working model (rho = ", info$robust$rho, "), ",
+      info$robust$n_clusters, " clusters"
+    )
+  }
   print(as_bare_tibble(x), ...)
   invisible(x)
 }

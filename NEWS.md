@@ -12,6 +12,12 @@
   half-normal or half-Cauchy heterogeneity priors by exact numerical
   integration (Rover 2020), giving posterior summaries for the mean, the
   heterogeneity and the effect in a new study.
+* `meta_rve()`: robust variance estimation for dependent effect sizes
+  (several outcomes per study), with the correlated and hierarchical
+  effects working model (Pustejovsky and Tipton 2022), CR2 cluster-robust
+  standard errors and Satterthwaite degrees of freedom (Pustejovsky and
+  Tipton 2018). Results match `metafor::rma.mv()` with
+  `clubSandwich::coef_test(vcov = "CR2")`.
 * `meta_network()` now requires `small_values`: whether small effect sizes
   are good (outcomes to avoid) or bad (outcomes to achieve). The old default,
   `"good"`, silently reversed the ranking for outcomes such as quitting
