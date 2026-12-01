@@ -149,6 +149,15 @@ autoplot(fit, type = "forest")
 
 <img src="man/figures/README-forest-1.png" alt="" width="100%" />
 
+## Ask tidyvisor
+
+With [tidyvisor](https://tidyvisor.in4metrix.dev) installed, `tidyvisor(fit)`
+(or `met_interpret(fit)` directly) explains a fitted model in plain
+sentences: the pooled effect and its prediction interval, what to do next
+(moderators, small-study effects, sensitivity) and how to report it,
+with a Results sentence, figure and methods for the paper. `met_advise()`
+recommends the analysis before it is run.
+
 ## Network meta-analysis
 
 ``` r
