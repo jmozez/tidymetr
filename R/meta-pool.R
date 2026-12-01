@@ -148,6 +148,27 @@ prediction_interval <- function(res) {
        upper = unname(res$beta[1] + res$crit * se_pred))
 }
 
+# Quantities of the projection P = W - W X (X'WX)^-1 X'W for weights w,
+# computed without forming the k x k matrix: P y = w (y - X b), so
+# y'Py = sum(w r^2); tr(P) and tr(P P) follow from p x p cross-products.
+# Cost O(k p^2) instead of O(k^2 p).
+proj_stats <- function(X, w, y) {
+  y <- c(y)
+  Xw <- X * w
+  Ainv <- inv_sym(crossprod(X, Xw))
+  b <- c(Ainv %*% crossprod(Xw, y))
+  r <- y - c(X %*% b)
+  B <- crossprod(Xw)
+  AB <- Ainv %*% B
+  list(
+    yPy = sum(w * r^2),
+    Py = w * r,
+    trP = sum(w) - sum(Ainv * B),
+    trPP = sum(w^2) - 2 * sum(Ainv * crossprod(Xw, Xw * w)) + sum(AB * t(AB)),
+    Ainv = Ainv, beta = b, resid = r
+  )
+}
+
 # Projection matrix P = W - W X (X'WX)^-1 X'W for weights w.
 proj_matrix <- function(X, w) {
   W <- diag(w, nrow = length(w))
@@ -173,24 +194,22 @@ tau2_estimate <- function(yi, vi, X, method, control = list(),
     return(list(tau2 = 0, iterations = 0L))
   }
   y <- matrix(yi, ncol = 1)
-  P_fe <- proj_matrix(X, 1 / vi)
-  QE <- c(crossprod(y, P_fe %*% y))
+  ps_fe <- proj_stats(X, 1 / vi, yi)
+  QE <- ps_fe$yPy
   if (method == "DL") {
-    tau2 <- max(0, (QE - (k - p)) / sum(diag(P_fe)))
+    tau2 <- max(0, (QE - (k - p)) / ps_fe$trP)
     return(list(tau2 = tau2, iterations = 0L))
   }
   if (method == "SJ") {
     # Initial estimate: the (biased) variance of the effect sizes, as in
     # Sidik and Jonkman (2005); P removes the moderators afterwards.
     tau2_0 <- c(stats::var(yi) * (k - 1) / k)
-    P <- proj_matrix(X, 1 / (vi + tau2_0))
-    tau2 <- tau2_0 * c(crossprod(y, P %*% y)) / (k - p)
+    tau2 <- tau2_0 * proj_stats(X, 1 / (vi + tau2_0), yi)$yPy / (k - p)
     return(list(tau2 = tau2, iterations = 0L))
   }
   if (method == "PM") {
     q_fun <- function(t2) {
-      P <- proj_matrix(X, 1 / (vi + t2))
-      c(crossprod(y, P %*% y)) - (k - p)
+      proj_stats(X, 1 / (vi + t2), yi)$yPy - (k - p)
     }
     if (q_fun(0) <= 0) {
       return(list(tau2 = 0, iterations = 0L))
@@ -205,20 +224,18 @@ tau2_estimate <- function(yi, vi, X, method, control = list(),
   # REML and ML by Fisher scoring with step halving.
   score_info <- function(t2) {
     w <- 1 / (vi + t2)
-    P <- proj_matrix(X, w)
-    Py <- P %*% y
+    ps <- proj_stats(X, w, yi)
     if (method == "REML") {
-      list(score = c(crossprod(Py)) - sum(diag(P)),
-           info = sum(P * t(P)))
+      list(score = sum(ps$Py^2) - ps$trP, info = ps$trPP)
     } else {
-      list(score = c(crossprod(Py)) - sum(w), info = sum(w^2))
+      list(score = sum(ps$Py^2) - sum(w), info = sum(w^2))
     }
   }
   s0 <- score_info(0)
   if (s0$score <= 0) {
     return(list(tau2 = 0, iterations = 0L))
   }
-  tau2 <- max((QE - (k - p)) / sum(diag(P_fe)), 0.01 * stats::var(yi), 1e-4)
+  tau2 <- max((QE - (k - p)) / ps_fe$trP, 0.01 * stats::var(yi), 1e-4)
   iter <- 0L
   repeat {
     iter <- iter + 1L
@@ -264,12 +281,11 @@ rma_engine <- function(yi, vi, X, method = "REML", test = "z", level = 0.95,
   tau2 <- est$tau2
   y <- matrix(yi, ncol = 1)
   w <- 1 / (vi + tau2)
-  W <- diag(w, nrow = k)
-  stXWX <- inv_sym(crossprod(X, W %*% X))
-  beta <- c(stXWX %*% crossprod(X, W %*% y))
+  ps <- proj_stats(X, w, yi)
+  stXWX <- ps$Ainv
+  beta <- ps$beta
   vb <- stXWX
-  P <- W - W %*% X %*% stXWX %*% crossprod(X, W)
-  RSS <- c(crossprod(y, P %*% y))
+  RSS <- ps$yPy
   df_resid <- k - p
   s2w <- 1
   if (test == "hksj") {
@@ -296,14 +312,14 @@ rma_engine <- function(yi, vi, X, method = "REML", test = "z", level = 0.95,
     crit <- qnorm(1 - alpha / 2)
   }
   # Residual heterogeneity (fixed effect weights)
-  P_fe <- proj_matrix(X, 1 / vi)
-  QE <- if (df_resid > 0) c(crossprod(y, P_fe %*% y)) else NA_real_
+  ps_fe <- proj_stats(X, 1 / vi, yi)
+  QE <- if (df_resid > 0) ps_fe$yPy else NA_real_
   QEp <- if (df_resid > 0) pchisq(QE, df_resid, lower.tail = FALSE) else NA
   if (method == "FE") {
     I2 <- if (isTRUE(QE > 0)) max(0, 100 * (QE - df_resid) / QE) else 0
     H2 <- if (df_resid > 0) QE / df_resid else NA_real_
   } else {
-    vt <- df_resid / sum(diag(P_fe))
+    vt <- df_resid / ps_fe$trP
     I2 <- 100 * tau2 / (vt + tau2)
     H2 <- (vt + tau2) / vt
   }
@@ -328,9 +344,9 @@ rma_engine <- function(yi, vi, X, method = "REML", test = "z", level = 0.95,
   ll_reml <- -0.5 * (k - p) * log(2 * pi) +
     0.5 * c(determinant(crossprod(X), logarithm = TRUE)$modulus) -
     0.5 * sum(log(vi + tau2)) -
-    0.5 * c(determinant(crossprod(X, W %*% X), logarithm = TRUE)$modulus) -
+    0.5 * c(determinant(crossprod(X, X * w), logarithm = TRUE)$modulus) -
     0.5 * RSS
-  hat <- diag(X %*% stXWX %*% crossprod(X, W))
+  hat <- rowSums((X %*% stXWX) * X) * w
   fitted <- c(X %*% beta)
   tau2_ci <- if (method == "FE" || df_resid < 1L) {
     c(NA_real_, NA_real_)
@@ -338,7 +354,7 @@ rma_engine <- function(yi, vi, X, method = "REML", test = "z", level = 0.95,
     tau2_qprofile(yi, vi, X, level)
   }
   se_tau2 <- if (method %in% c("REML", "ML") && df_resid > 0) {
-    info <- if (method == "REML") sum(P * t(P)) else sum(w^2)
+    info <- if (method == "REML") ps$trPP else sum(w^2)
     sqrt(2 / info)
   } else {
     NA_real_
@@ -366,8 +382,7 @@ tau2_qprofile <- function(yi, vi, X, level) {
   df <- k - p
   y <- matrix(yi, ncol = 1)
   q_gen <- function(t2) {
-    P <- proj_matrix(X, 1 / (vi + t2))
-    c(crossprod(y, P %*% y))
+    proj_stats(X, 1 / (vi + t2), yi)$yPy
   }
   alpha <- 1 - level
   crit_lo <- qchisq(1 - alpha / 2, df)
