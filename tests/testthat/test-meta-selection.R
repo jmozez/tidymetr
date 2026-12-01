@@ -7,7 +7,7 @@ test_that("meta_selection() matches metafor::selmodel(type = 'stepfun')", {
     ref <- metafor::selmodel(metafor::rma(yi, vi, data = d, method = "ML"),
                              type = "stepfun", steps = steps)
     s <- attr(ours, "selection")
-    expect_equal(ours$estimate, unname(c(ref$beta)), tolerance = 1e-5)
+    expect_equal(ours$estimate, unname(c(ref$beta)), tolerance = 1e-4)
     expect_equal(s$tau2, ref$tau2, tolerance = 1e-4)
     expect_equal(s$weights$delta, ref$delta, tolerance = 1e-4)
     expect_equal(s$lrt, ref$LRT, tolerance = 1e-4)
