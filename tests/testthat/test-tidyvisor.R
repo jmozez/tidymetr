@@ -20,8 +20,11 @@ test_that("met_interpret() explains a pooled model in sentences", {
   fit <- meta_pool(bcg, test = "hksj")
   i <- met_interpret(fit)
   expect_s3_class(i, "met_interpretation")
-  expect_true(all(c("Pooled effect", "After the overall test", "For the paper") %in% names(i$sections)))
-  expect_match(i$sections$`Pooled effect`[1], "risk ratio from 13 effects: 0.489")
+  sections <- c("Pooled effect", "After the overall test", "For the paper")
+  expect_true(all(sections %in% names(i$sections)))
+  expect_match(
+    i$sections$`Pooled effect`[1], "risk ratio from 13 effects: 0.489"
+  )
   expect_true(any(grepl("prediction interval", i$sections$`Pooled effect`)))
   expect_message(print(i), "what the results show")
 })
