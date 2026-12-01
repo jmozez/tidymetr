@@ -1,160 +1,224 @@
-#' Step-function selection models for publication bias
+#' Step-function selection model for publication bias
 #'
-#' `meta_selection()` fits the Vevea and Hedges (1995) selection model, in
-#' which the chance that a study is published depends on its one-sided
-#' p-value through a step function. The p-value scale is cut at `steps`
-#' and the relative publication probability (weight) of each interval is
-#' estimated together with the mean effect and \eqn{\tau^2} by maximum
-#' likelihood; the first interval has weight 1. With the default single
-#' cut at 0.025 this is the three-parameter selection model (3PSM), which
-#' performs well in comparisons of bias corrections (McShane, Bockenholt
-#' and Hansen 2016; Carter et al. 2019). A likelihood-ratio test compares
-#' the model with the unadjusted random-effects model fitted by maximum
-#' likelihood. Results match `metafor::selmodel()` with
-#' `type = "stepfun"`.
+#' Fits the random-effects step-function selection model of Vevea and Hedges
+#' (1995). Studies are assumed to be published with a probability that
+#' depends on their one-sided p-value: a study with p below the first step
+#' (by default 0.025, a significant two-sided result in the expected
+#' direction) has relative probability 1, and studies in each later
+#' interval have relative probability \eqn{\delta_j}, estimated by maximum
+#' likelihood together with the mean effect (or meta-regression
+#' coefficients) and \eqn{\tau^2}. With one step this is the
+#' three-parameter selection model (3PSM), which performs well among
+#' publication-bias adjustments in simulations (Carter et al. 2019) and is
+#' one of the two components of robust Bayesian meta-analysis (Bartos et al.
+#' 2023). A likelihood-ratio test compares it with the model without
+#' selection.
 #'
-#' Selection models need a reasonable number of studies in each p-value
-#' interval; intervals with fewer than 3 studies give unstable weights and
-#' a warning.
+#' Selection models need p-values in every interval; with few studies
+#' (fewer than about 20) estimates are unstable, so report the adjusted
+#' estimate as a sensitivity analysis beside the unadjusted one.
 #'
-#' @inheritParams meta_pool
-#' @param .data A data frame, [`<meta_es>`][new_meta_es()] or
-#'   [`<meta_fit>`][new_meta_fit()] from [meta_pool()].
-#' @param steps Increasing cut points on the one-sided p-value scale,
-#'   between 0 and 1.
-#' @param alternative Direction of the one-sided p-values: `"greater"`
-#'   (positive effects are favoured for publication) or `"less"`.
-#' @param method `"ML"` for a random-effects model or `"FE"` for a common
-#'   effect.
+#' Results match `metafor::selmodel(type = "stepfun")` in the test suite.
 #'
-#' @return A tibble with one row per parameter: `overall` (the adjusted
-#'   mean), `tau2` and one weight per p-value interval after the first,
-#'   with `estimate`, `std.error`, `statistic` and `p.value` (against 0 for
-#'   the mean and 1 for the weights) and Wald intervals. Attributes hold
-#'   the likelihood-ratio test (`"lrt"`), the unadjusted estimate
-#'   (`"unadjusted"`) and the number of studies in each interval
-#'   (`"k_per_interval"`).
+#' @param .data A [`<meta_es>`][new_meta_es()] or data frame with effect
+#'   sizes and their sampling variances.
+#' @param yi,vi <[`data-masking`][rlang::args_data_masking]> Effect sizes and
+#'   sampling variances.
+#' @param mods An optional one-sided formula of moderators.
+#' @param steps Increasing one-sided p-value cut points between 0 and 1.
+#' @param alternative Direction of the expected effect: `"greater"` when
+#'   positive effects are the ones authors hope for, `"less"` when negative
+#'   effects are (for example a lower risk ratio for a treatment).
+#' @param level Confidence level.
+#' @return A tibble of class `meta_selection` with the coefficients
+#'   (`term`, `estimate`, `std.error`, `statistic`, `p.value`, `conf.low`,
+#'   `conf.high`); the selection weights, \eqn{\tau^2}, the
+#'   likelihood-ratio test and the unadjusted estimate are in attribute
+#'   `"selection"`, and [glance()] returns them in one row.
 #' @references
 #' Vevea, J. L. and Hedges, L. V. (1995). A general linear model for
 #' estimating effect size in the presence of publication bias.
 #' *Psychometrika*, 60(3), 419-435. \doi{10.1007/BF02294384}
 #'
-#' McShane, B. B., Bockenholt, U. and Hansen, K. T. (2016). Adjusting for
-#' publication bias in meta-analysis: an evaluation of selection methods
-#' and some cautionary notes. *Perspectives on Psychological Science*,
-#' 11(5), 730-749. \doi{10.1177/1745691616662243}
+#' Carter, E. C., Schonbrodt, F. D., Gervais, W. M. and Hilgard, J. (2019).
+#' Correcting for bias in psychology: a comparison of meta-analytic methods.
+#' *Advances in Methods and Practices in Psychological Science*, 2(2),
+#' 115-144. \doi{10.1177/2515245919847196}
 #'
-#' Carter, E. C., Schonbrodt, F. D., Gervais, W. M. and Hilgard, J.
-#' (2019). Correcting for bias in psychology: a comparison of
-#' meta-analytic methods. *Advances in Methods and Practices in
-#' Psychological Science*, 2(2), 115-144. \doi{10.1177/2515245919847196}
+#' Bartos, F., Maier, M., Wagenmakers, E.-J., Doucouliagos, H. and Stanley,
+#' T. D. (2023). Robust Bayesian meta-analysis: model-averaging across
+#' complementary publication bias adjustment methods. *Research Synthesis
+#' Methods*, 14(1), 99-116. \doi{10.1002/jrsm.1594}
 #' @export
 #' @examples
-#' adh <- meta_effect_size(adherence_cor, "ZCOR", r = ri, n = ni)
-#' meta_selection(adh)
-meta_selection <- function(.data, yi = .yi, vi = .vi, steps = 0.025,
+#' # Conscientiousness and medication adherence: positive correlations
+#' es <- meta_effect_size(adherence_cor, "ZCOR", r = ri, n = ni)
+#' sel <- meta_selection(es, alternative = "greater")
+#' sel
+#' glance(sel)
+meta_selection <- function(.data, yi = .yi, vi = .vi, mods = NULL,
+                           steps = 0.025,
                            alternative = c("greater", "less"),
-                           method = c("ML", "FE"), level = 0.95) {
+                           level = 0.95) {
   alternative <- arg_match(alternative)
-  method <- arg_match(method)
   check_level(level)
-  if (!is.numeric(steps) || !length(steps) || anyNA(steps) ||
-        any(steps <= 0 | steps >= 1) || is.unsorted(steps, strictly = TRUE)) {
+  if (!is.numeric(steps) || anyNA(steps) || any(steps <= 0) ||
+        any(steps >= 1) || is.unsorted(steps, strictly = TRUE)) {
     cli::cli_abort(
-      "{.arg steps} must be increasing values strictly between 0 and 1."
+      "{.arg steps} must be increasing p-values strictly between 0 and 1."
     )
   }
-  input <- resolve_meta_input(.data, enquo(yi), enquo(vi))
-  check_pool_input(input)
-  yi <- input$yi
-  vi <- input$vi
-  k <- length(yi)
-  n_w <- length(steps)
-  check_min_k(k, n_w + 3L)
-  sgn <- if (alternative == "greater") 1 else -1
-  pv <- stats::pnorm(sgn * yi / sqrt(vi), lower.tail = FALSE)
+  input <- resolve_meta_input(.data, enquo(yi), enquo(vi), quo(NULL))
+  if (is.null(mods)) {
+    mods <- ~1
+  }
+  check_formula(mods)
+  design <- build_design(mods, input)
+  X <- design$X
+  if (identical(colnames(X), "(Intercept)")) {
+    colnames(X) <- "overall"
+  }
+  y <- design$input$yi
+  v <- design$input$vi
+  sei <- sqrt(v)
   cuts <- c(0, steps, 1)
-  interval <- findInterval(pv, cuts, left.open = TRUE, rightmost.closed = TRUE)
-  interval[pv == 0] <- 1L
-  k_int <- tabulate(interval, nbins = n_w + 1L)
-  names(k_int) <- interval_labels(cuts)
-  if (any(k_int < 3L)) {
-    cli::cli_warn(
-      "Some p-value intervals hold fewer than 3 studies; the weights are \\
-       unstable."
-    )
+  pv <- if (alternative == "greater") {
+    stats::pnorm(y / sei, lower.tail = FALSE)
+  } else {
+    stats::pnorm(y / sei)
   }
-  # Effect-size cut points for each study (rows) and p cut (columns).
-  ycut <- outer(sqrt(vi), stats::qnorm(cuts, lower.tail = FALSE)) * sgn
-  random <- method == "ML"
-  unpack <- function(par) {
-    list(mu = par[1], tau2 = if (random) par[2] else 0,
-         delta = c(1, utils::tail(par, n_w)))
+  interval <- findInterval(pv, cuts, rightmost.closed = TRUE,
+                           left.open = TRUE)
+  counts <- tabulate(interval, nbins = length(cuts) - 1)
+  if (any(counts == 0)) {
+    cli::cli_warn(c(
+      "{sum(counts == 0)} p-value interval{?s} contain{?s/} no studies.",
+      i = paste(
+        "The selection weights there cannot be estimated; check",
+        "{.arg alternative} (the expected direction of the effect)."
+      )
+    ))
   }
-  nll <- function(par) {
-    q <- unpack(par)
-    s <- sqrt(vi + q$tau2)
-    z <- (ycut - q$mu) / s
-    cdf <- stats::pnorm(z)
-    probs <- if (sgn > 0) {
-      cdf[, -ncol(cdf), drop = FALSE] - cdf[, -1, drop = FALSE]
-    } else {
-      cdf[, -1, drop = FALSE] - cdf[, -ncol(cdf), drop = FALSE]
+  p <- ncol(X)
+  nd <- length(steps)
+  # centre and scale the moderators so the optimiser is well conditioned;
+  # coefficients and their covariance are transformed back at the end
+  Tm <- diag(p)
+  has_int <- any(apply(X, 2, function(x) all(x == 1)))
+  int_col <- if (has_int) which(apply(X, 2, function(x) all(x == 1)))[1] else 0
+  for (j in seq_len(p)) {
+    if (j == int_col) next
+    sdj <- stats::sd(X[, j])
+    if (!is.finite(sdj) || sdj == 0) next
+    mj <- if (has_int) mean(X[, j]) else 0
+    Tm[j, j] <- 1 / sdj
+    if (has_int) Tm[int_col, j] <- -mj / sdj
+  }
+  X_orig <- X
+  X <- X %*% Tm
+  nll <- function(theta, free_delta = TRUE) {
+    beta <- theta[seq_len(p)]
+    tau2 <- theta[p + 1]
+    delta <- if (free_delta) c(1, theta[p + 1 + seq_len(nd)]) else
+      rep(1, nd + 1)
+    mu <- c(X %*% beta)
+    s <- sqrt(v + tau2)
+    ll <- stats::dnorm(y, mu, s, log = TRUE) + log(delta[interval])
+    A <- 0
+    for (j in seq_len(nd + 1)) {
+      # probability that the p-value falls in (cuts[j], cuts[j + 1]]
+      pr <- if (alternative == "greater") {
+        stats::pnorm(stats::qnorm(cuts[j], lower.tail = FALSE) * sei, mu, s) -
+          stats::pnorm(stats::qnorm(cuts[j + 1], lower.tail = FALSE) * sei,
+                       mu, s)
+      } else {
+        stats::pnorm(stats::qnorm(cuts[j + 1]) * sei, mu, s) -
+          stats::pnorm(stats::qnorm(cuts[j]) * sei, mu, s)
+      }
+      A <- A + delta[j] * pr
     }
-    denom <- c(probs %*% q$delta)
-    ll <- log(q$delta[interval]) + stats::dnorm(yi, q$mu, s, log = TRUE) -
-      log(denom)
-    out <- -sum(ll)
-    if (is.finite(out)) out else 1e100
+    -sum(ll - log(A))
   }
-  w0 <- 1 / vi
-  mu0 <- sum(w0 * yi) / sum(w0)
-  t20 <- max(stats::var(yi) - mean(vi), 0.01 * stats::var(yi))
-  start <- c(mu0, if (random) t20, rep(1, n_w))
-  lower <- c(-Inf, if (random) 0, rep(1e-10, n_w))
-  opt <- stats::nlminb(start, nll, lower = lower,
-                       control = list(eval.max = 5000, iter.max = 2000,
-                                      rel.tol = 1e-12))
-  est <- opt$par
-  # Unadjusted model: all weights fixed at 1.
-  nll0 <- function(par) nll(c(par, rep(1, n_w)))
-  opt0 <- stats::nlminb(start[seq_len(1 + random)], nll0,
-                        lower = lower[seq_len(1 + random)],
-                        control = list(rel.tol = 1e-12))
-  se <- rep(NA_real_, length(est))
-  free <- !(random & seq_along(est) == 2 & est[2] < 1e-8)
-  hess <- tryCatch(stats::optimHess(est, nll)[free, free, drop = FALSE],
-                   error = function(e) NULL)
-  if (!is.null(hess)) {
-    vc <- tryCatch(solve(hess), error = function(e) NULL)
-    if (!is.null(vc)) se[free] <- sqrt(pmax(diag(vc), 0))
+  b0 <- c(stats::lm.wfit(X, y, 1 / v)$coefficients)
+  tau0 <- max(stats::var(y) - mean(v), 0.01)
+  ctrl <- list(eval.max = 5000, iter.max = 5000, rel.tol = 1e-14)
+  fit0 <- stats::nlminb(c(b0, tau0), nll, free_delta = FALSE,
+                        lower = c(rep(-Inf, p), 0), control = ctrl)
+  fit1 <- stats::nlminb(c(fit0$par, rep(1, nd)), nll,
+                        lower = c(rep(-Inf, p), 0, rep(1e-8, nd)),
+                        control = ctrl)
+  if (fit1$convergence != 0 &&
+        !grepl("relative|X-convergence|singular", fit1$message)) {
+    cli::cli_warn("The optimiser reported a problem: {fit1$message}")
   }
-  terms <- c("overall", if (random) "tau2",
-             paste("weight", names(k_int)[-1]))
-  null <- c(0, if (random) NA_real_, rep(1, n_w))
-  stat <- (est - null) / se
+  fit0$value <- fit0$objective
+  fit1$value <- fit1$objective
+  H <- stats::optimHess(fit1$par, nll)
+  vc <- tryCatch(solve(H), error = function(e) {
+    matrix(NA_real_, nrow(H), ncol(H))
+  })
+  # back to the original scale of the moderators
+  idx <- seq_len(p)
+  beta <- c(Tm %*% fit1$par[idx])
+  vb <- Tm %*% vc[idx, idx, drop = FALSE] %*% t(Tm)
+  se_all <- sqrt(pmax(diag(vc), 0))
+  se <- sqrt(pmax(diag(vb), 0))
+  X <- X_orig
+  z <- beta / se
   crit <- stats::qnorm(1 - (1 - level) / 2)
   out <- tibble::tibble(
-    term = terms, estimate = est, std.error = se, statistic = stat,
-    p.value = 2 * stats::pnorm(abs(stat), lower.tail = FALSE),
-    conf.low = est - crit * se, conf.high = est + crit * se
+    term = colnames(X), estimate = unname(beta), std.error = unname(se),
+    statistic = unname(z),
+    p.value = unname(2 * stats::pnorm(abs(z), lower.tail = FALSE)),
+    conf.low = unname(beta - crit * se), conf.high = unname(beta + crit * se)
   )
-  # Variance and weights cannot be negative.
-  out$conf.low[-1] <- pmax(out$conf.low[-1], 0)
-  lrt <- max(2 * (opt0$objective - opt$objective), 0)
-  attr(out, "lrt") <- tibble::tibble(
-    statistic = lrt, df = n_w,
-    p.value = stats::pchisq(lrt, n_w, lower.tail = FALSE)
+  lrt <- 2 * (fit0$value - fit1$value)
+  lab <- c(sprintf("p <= %s", cuts[2]),
+           sprintf("%s < p <= %s", cuts[2:(nd + 1)], cuts[3:(nd + 2)]))
+  sel <- list(
+    tau2 = fit1$par[p + 1], se_tau2 = se_all[p + 1],
+    weights = tibble::tibble(
+      interval = lab, k = counts,
+      delta = c(1, fit1$par[p + 1 + seq_len(nd)]),
+      std.error = c(NA_real_, se_all[p + 1 + seq_len(nd)])
+    ),
+    lrt = max(lrt, 0), lrt_df = nd,
+    lrt_p = stats::pchisq(max(lrt, 0), nd, lower.tail = FALSE),
+    logLik = -fit1$value, unadjusted = c(Tm %*% fit0$par[idx]),
+    tau2_unadjusted = fit0$par[p + 1], steps = steps,
+    alternative = alternative, k = length(y), measure = es_measure(.data)
   )
-  attr(out, "unadjusted") <- opt0$par[1]
-  attr(out, "k_per_interval") <- k_int
-  out
+  structure(out, selection = sel,
+            class = c("meta_selection", class(tibble::tibble())))
 }
 
-interval_labels <- function(cuts) {
-  n <- length(cuts)
-  lab <- format(cuts, trim = TRUE, drop0trailing = TRUE)
-  lo <- lab[-n]
-  hi <- lab[-1]
-  paste0(ifelse(seq_len(n - 1) == 1, "[", "("), lo, ", ", hi, "]")
+#' @export
+print.meta_selection <- function(x, ...) {
+  s <- attr(x, "selection")
+  cli::cat_line("# Step-function selection model <meta_selection>")
+  cli::cat_line("# k = ", s$k, "; steps at one-sided p = ",
+                paste(s$steps, collapse = ", "), " (", s$alternative, ")")
+  cli::cat_line("# tau^2 = ", fmt_num(s$tau2),
+                "; unadjusted estimate ", fmt_num(s$unadjusted[1]))
+  cli::cat_line("# Test of selection: LRT(", s$lrt_df, ") = ",
+                fmt_num(s$lrt, 2), ", p ", fmt_p(s$lrt_p))
+  print(tibble::as_tibble(unclass(x)), ...)
+  cli::cat_line("# Selection weights:")
+  print(s$weights, ...)
+  invisible(x)
+}
+
+#' @export
+glance.meta_selection <- function(x, ...) {
+  s <- attr(x, "selection")
+  tibble::tibble(
+    nobs = s$k, tau2 = s$tau2, estimate = x$estimate[1],
+    unadjusted = s$unadjusted[1], lrt = s$lrt, df = s$lrt_df,
+    p.selection = s$lrt_p, logLik = s$logLik
+  )
+}
+
+#' @export
+tidy.meta_selection <- function(x, ...) {
+  tibble::as_tibble(unclass(x))
 }

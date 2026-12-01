@@ -12,6 +12,10 @@
   half-normal or half-Cauchy heterogeneity priors by exact numerical
   integration (Rover 2020), giving posterior summaries for the mean, the
   heterogeneity and the effect in a new study.
+* `meta_selection()`: the random-effects step-function selection model for
+  publication bias (Vevea and Hedges 1995), including the three-parameter
+  selection model, with moderators and a likelihood-ratio test of
+  selection. Results match `metafor::selmodel(type = "stepfun")`.
 * `meta_rve()`: robust variance estimation for dependent effect sizes
   (several outcomes per study), with the correlated and hierarchical
   effects working model (Pustejovsky and Tipton 2022), CR2 cluster-robust
