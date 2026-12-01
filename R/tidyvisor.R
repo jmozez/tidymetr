@@ -42,8 +42,9 @@ met_advise <- function(x, question = c("auto", "pool", "moderators", "bias", "ne
   if (question == "auto") question <- if (!is.null(treatment)) "network" else "pool"
   has_es <- all(c(".yi", ".vi") %in% names(x))
   k <- nrow(x)
-  rows <- list(met_check("Rows (effect sizes)", k))
-  add <- function(check, value, meaning = "") rows[[length(rows) + 1]] <<- met_check(check, value, meaning)
+  ck <- new.env()
+  ck$rows <- list(met_check("Rows (effect sizes)", k))
+  add <- function(check, value, meaning = "") ck$rows[[length(ck$rows) + 1]] <- met_check(check, value, meaning)
   if (!has_es) add("Effect sizes", "not computed yet", "compute them first with meta_effect_size(), which adds .yi and .vi")
   if (!is.null(study) && study %in% names(x)) {
     ns <- length(unique(x[[study]]))
@@ -76,7 +77,7 @@ met_advise <- function(x, question = c("auto", "pool", "moderators", "bias", "ne
       step("Check", "Inconsistency between direct and indirect evidence", "A significant design-by-treatment test means the network does not hang together; look at the node-splits before ranking.", "net")
     )
   )
-  structure(list(question = question, checks = do.call(rbind, rows), advice = adv), class = "met_advice")
+  structure(list(question = question, checks = do.call(rbind, ck$rows), advice = adv), class = "met_advice")
 }
 
 met_check <- function(check, value, meaning = "") tibble::tibble(check = check, value = as.character(value), meaning = meaning)
