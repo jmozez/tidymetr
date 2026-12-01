@@ -45,6 +45,7 @@ Imports:
     vctrs (>= 0.6.0),
     yardstick (>= 1.2.0)
 Suggests: 
+    clubSandwich,
     hardhat,
     knitr,
     metafor,
