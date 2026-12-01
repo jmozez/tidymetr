@@ -27,12 +27,14 @@ test_that("met_interpret() explains a pooled model in sentences", {
 })
 
 test_that("met_interpret() explains moderators and networks", {
-  r <- met_interpret(meta_regress(bcg, ~ ablat))
+  r <- met_interpret(meta_regress(bcg, ~ablat))
   expect_true(any(grepl("QM", r$sections$Moderators)))
-  pw <- meta_pairwise(smoking_cessation, study = study, treatment = trt,
+  pw <- meta_pairwise(smoking_cessation,
+    study = study, treatment = trt,
     measure = "OR", event = xi, n = ni
   )
-  net <- meta_network(pw, study = study, treat1 = treat1, treat2 = treat2,
+  net <- meta_network(pw,
+    study = study, treat1 = treat1, treat2 = treat2,
     reference = "no_contact", small_values = "bad"
   )
   n <- met_interpret(net)
