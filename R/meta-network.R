@@ -128,7 +128,8 @@ meta_pairwise <- function(.data, study, treatment, measure = "OR",
 #' @param level Confidence level.
 #' @param small_values Are small (negative) effect sizes `"good"` (for
 #'   example fewer adverse events) or `"bad"` (for example fewer people who
-#'   quit smoking)? Used for the P-scores.
+#'   quit smoking)? Required: it sets the direction of the P-scores, and a
+#'   wrong guess reverses the ranking.
 #'
 #' @return A [`<meta_nma>`][new_meta_nma()] with one row per treatment:
 #'   the effect relative to the reference, its confidence interval and the
@@ -169,11 +170,24 @@ meta_pairwise <- function(.data, study, treatment, measure = "OR",
 #' tidy(nma, type = "inconsistency")
 meta_network <- function(.data, study, treat1, treat2, yi = .yi, vi = .vi,
                          reference = NULL, method = "REML", level = 0.95,
-                         small_values = c("good", "bad")) {
+                         small_values) {
   check_data_frame(.data)
   method <- match_method(method, choices = c("REML", "FE"))
   check_level(level)
-  small_values <- arg_match(small_values)
+  if (missing(small_values)) {
+    cli::cli_abort(c(
+      paste(
+        "Say whether small effect sizes are good or bad with",
+        "{.arg small_values}."
+      ),
+      i = paste(
+        "It sets the direction of the ranking (P-scores): {.val good} for",
+        "outcomes to avoid (adverse events, deaths), {.val bad} for outcomes",
+        "to achieve (quitting smoking, recovery)."
+      )
+    ))
+  }
+  small_values <- arg_match(small_values, c("good", "bad"))
   st <- as.character(eval_tidy(enquo(study), .data))
   t1 <- as.character(eval_tidy(enquo(treat1), .data))
   t2 <- as.character(eval_tidy(enquo(treat2), .data))

@@ -3,7 +3,10 @@ title: "Gallery"
 ---
 
 ```{r, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4.5, dpi = 110, message = FALSE)
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4.5,
+  dpi = 110, message = FALSE
+)
 ```
 
 Every display tidymetr draws, with the code. All are ggplot2 objects, so
@@ -90,7 +93,8 @@ pw <- meta_pairwise(smoking_cessation, study = study, treatment = trt,
   measure = "OR", event = xi, n = ni
 )
 net <- meta_network(pw, study = study, treat1 = treat1, treat2 = treat2,
-  reference = "no_contact", small_values = "bad"  # quitting: larger odds are better
+  reference = "no_contact",
+  small_values = "bad" # quitting: larger odds are better
 )
 net
 ```
