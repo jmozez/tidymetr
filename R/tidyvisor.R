@@ -50,8 +50,11 @@ met_advise <- function(x, question = c("auto", "pool", "moderators", "bias", "ne
     ns <- length(unique(x[[study]]))
     add("Studies", ns, if (ns < k) "several effect sizes per study: they are not independent; use meta_multilevel() with the study as cluster" else "")
   }
-  if (k < 5) add("Number of effects", k, "fewer than 5: tau^2 is poorly estimated; use the Hartung-Knapp-Sidik-Jonkman test and do not test moderators or small-study effects")
-  else if (k < 10) add("Number of effects", k, "fewer than 10: tests of small-study effects (Egger, trim-and-fill) have little power; do not run them")
+  if (k < 5) {
+    add("Number of effects", k, "fewer than 5: tau^2 is poorly estimated; use the Hartung-Knapp-Sidik-Jonkman test and do not test moderators or small-study effects")
+  } else if (k < 10) {
+    add("Number of effects", k, "fewer than 10: tests of small-study effects (Egger, trim-and-fill) have little power; do not run them")
+  }
   if (has_es && any(x$.vi <= 0, na.rm = TRUE)) add("Variances", "some are zero or negative", "check the data; such studies cannot be weighted")
   step <- function(s, rec, why, code = "") tibble::tibble(step = s, recommendation = rec, reason = why, code = code)
   adv <- switch(question,
@@ -85,15 +88,18 @@ met_check <- function(check, value, meaning = "") tibble::tibble(check = check, 
 #' @export
 print.met_advice <- function(x, ...) {
   heading <- switch(x$question,
-    pool = "what is the average effect?", moderators = "what explains the differences between studies?",
-    bias = "are small studies different?", network = "which treatment is best?", "which analysis?"
+    pool = "what is the average effect?",
+    moderators = "what explains the differences between studies?",
+    bias = "are small studies different?",
+    network = "which treatment is best?",
+    "which analysis?"
   )
   cli::cli_h1(paste("tidyvisor:", heading))
   cli::cli_text("Question: {.strong {x$question}}")
   cli::cli_h2("What the data show")
   for (i in seq_len(nrow(x$checks))) {
     r <- x$checks[i, ]
-    note <- if (nzchar(r$meaning)) paste0(" — ", r$meaning) else ""
+    note <- if (nzchar(r$meaning)) paste0(" <U+2014> ", r$meaning) else ""
     cli::cli_bullets(c("*" = gsub("([{}])", "\\1\\1", paste0(r$check, ": ", r$value, note))))
   }
   cli::cli_h2("Recommended")
@@ -122,9 +128,16 @@ met_num <- function(x) trimws(formatC(signif(x, 3), digits = 3, format = "fg"))
 met_p <- function(p) if (is.na(p)) "p = NA" else if (p < 0.001) "p < 0.001" else sprintf("p = %.3f", p)
 met_ratio <- function(measure) measure %in% c("RR", "OR", "IRR", "HR")
 met_measure_name <- function(m) {
-  switch(m, RR = "risk ratio", OR = "odds ratio", IRR = "incidence rate ratio", HR = "hazard ratio",
-    SMD = "standardised mean difference (Hedges' g)", MD = "mean difference", ZCOR = "correlation (Fisher's z)",
-    PLO = "proportion (logit)", tolower(m)
+  switch(m,
+    RR = "risk ratio",
+    OR = "odds ratio",
+    IRR = "incidence rate ratio",
+    HR = "hazard ratio",
+    SMD = "standardised mean difference (Hedges' g)",
+    MD = "mean difference",
+    ZCOR = "correlation (Fisher's z)",
+    PLO = "proportion (logit)",
+    tolower(m)
   )
 }
 met_back <- function(v, measure) if (met_ratio(measure)) exp(v) else if (identical(measure, "ZCOR")) tanh(v) else if (identical(measure, "PLO")) stats::plogis(v) else v
@@ -155,12 +168,16 @@ met_interpret.meta_fit <- function(x, ...) {
   nm <- met_measure_name(m)
   k <- f$k
   lvl <- round(100 * f$level)
-  het <- sprintf("Between-study variance tau^2 = %s; I^2 = %s%% of the variation is between studies (Q(%d) = %s, %s).",
-                 met_num(f$tau2), met_num(f$I2), k - f$p, met_num(f$QE), met_p(f$QEp))
+  het <- sprintf(
+    "Between-study variance tau^2 = %s; I^2 = %s%% of the variation is between studies (Q(%d) = %s, %s).",
+    met_num(f$tau2), met_num(f$I2), k - f$p, met_num(f$QE), met_p(f$QEp)
+  )
   i2_word <- if (is.na(f$I2)) "" else if (f$I2 >= 75) "considerable" else if (f$I2 >= 50) "substantial" else if (f$I2 >= 25) "moderate" else "low"
   small <- k < 10
   if (f$model_type %in% c("pool", "trimfill")) {
-    est <- x$estimate[1]; lo <- x$conf.low[1]; hi <- x$conf.high[1]
+    est <- x$estimate[1]
+    lo <- x$conf.low[1]
+    hi <- x$conf.high[1]
     b <- function(v) met_num(met_back(v, m))
     null <- if (met_ratio(m)) 1 else 0
     clear <- lo > 0 | hi < 0
@@ -169,8 +186,12 @@ met_interpret.meta_fit <- function(x, ...) {
       if (met_ratio(m) && clear) sprintf("On average the %s is %s%% %s in the treated group.", sub(" ratio", "", nm), met_num(abs(met_back(est, m) - 1) * 100), if (est < 0) "lower" else "higher"),
       if (!clear) sprintf("The interval includes %s: the studies together do not show an effect.", null),
       paste0(het, if (nzchar(i2_word)) sprintf(" Heterogeneity is %s.", i2_word) else ""),
-      if (!is.null(f$pi_low) && !is.na(f$pi_low)) sprintf("%d%% prediction interval: %s to %s. %s", lvl, b(f$pi_low), b(f$pi_high),
-        if (f$pi_low < 0 && f$pi_high > 0) "It crosses the null: in some settings the effect may be absent or reversed." else "The effect is expected in the same direction in a new setting."),
+      if (!is.null(f$pi_low) && !is.na(f$pi_low)) {
+        sprintf(
+          "%d%% prediction interval: %s to %s. %s", lvl, b(f$pi_low), b(f$pi_high),
+          if (f$pi_low < 0 && f$pi_high > 0) "It crosses the null: in some settings the effect may be absent or reversed." else "The effect is expected in the same direction in a new setting."
+        )
+      },
       if (identical(f$test, "z") && k < 20) "With fewer than 20 studies, z tests are too liberal: refit with test = \"hksj\"."
     )
     after <- c(
@@ -179,8 +200,10 @@ met_interpret.meta_fit <- function(x, ...) {
       "Check that no single study drives the result: meta_leave1out() and autoplot(fit, type = \"baujat\")."
     )
     paper <- c(
-      sprintf("Results: 'Across %d studies the pooled %s was %s (%d%% CI %s to %s; %s), with %s heterogeneity (tau^2 = %s, I^2 = %s%%; %d%% prediction interval %s to %s).'",
-              k, nm, b(est), lvl, b(lo), b(hi), met_p(x$p.value[1]), if (nzchar(i2_word)) i2_word else "", met_num(f$tau2), met_num(f$I2), lvl, b(f$pi_low), b(f$pi_high)),
+      sprintf(
+        "Results: 'Across %d studies the pooled %s was %s (%d%% CI %s to %s; %s), with %s heterogeneity (tau^2 = %s, I^2 = %s%%; %d%% prediction interval %s to %s).'",
+        k, nm, b(est), lvl, b(lo), b(hi), met_p(x$p.value[1]), if (nzchar(i2_word)) i2_word else "", met_num(f$tau2), met_num(f$I2), lvl, b(f$pi_low), b(f$pi_high)
+      ),
       "Report the prediction interval with the confidence interval: it is the range of effects to expect in practice.",
       "Figure: a forest plot of every study with the pooled estimate and prediction interval:", "autoplot(fit)", met_save, met_fig_rules,
       "Table: the studies with their effect sizes, intervals and weights (augment(fit)); and a summary of findings with the certainty of evidence (GRADE).",
