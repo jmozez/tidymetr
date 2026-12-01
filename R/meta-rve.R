@@ -99,7 +99,7 @@ meta_rve <- function(.data, cluster, yi = .yi, vi = .vi, mods = NULL,
   diag(S) <- input$vi
   K <- if (model == "CHE") list(same * 1, diag(k)) else list(same * 1)
   res <- mv_engine(input$yi, input$vi, X, K, method = "REML", test = "t",
-                   level = level, S = S)
+                   level = level, S = S, blocks = cl)
   lvl <- if (model == "CHE") c(as_label(cluster_quo), "effect") else
     as_label(cluster_quo)
   names(res$sigma2) <- lvl

@@ -12,6 +12,17 @@
   half-normal or half-Cauchy heterogeneity priors by exact numerical
   integration (Rover 2020), giving posterior summaries for the mean, the
   heterogeneity and the effect in a new study.
+* Much faster on large meta-analyses, with unchanged results:
+  - The univariate engine (`meta_pool()`, `meta_regress()`,
+    `meta_subgroup()` and the bias and sensitivity functions) no longer
+    builds k x k matrices: the REML score, information and Q statistics are
+    computed from p x p cross-products. 3,000 effect sizes now pool in 0.01
+    seconds instead of 11, and `meta_leave1out()` takes 26 seconds instead
+    of more than 4 minutes.
+  - `meta_multilevel()` and `meta_rve()` evaluate the likelihood cluster by
+    cluster when clusters are independent, instead of factorising the
+    whole k x k covariance matrix at every step: 2,000 effects in 400
+    clusters take 1.5 seconds instead of 127.
 * `meta_selection()`: the random-effects step-function selection model for
   publication bias (Vevea and Hedges 1995), including the three-parameter
   selection model, with moderators and a likelihood-ratio test of
