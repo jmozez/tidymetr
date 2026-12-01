@@ -159,7 +159,7 @@ meta_selection <- function(.data, yi = .yi, vi = .vi, mods = NULL,
   })
   # back to the original scale of the moderators
   idx <- seq_len(p)
-  beta <- c(Tm %*% fit1$par[idx])
+  beta <- unname(c(Tm %*% fit1$par[idx]))
   vb <- Tm %*% vc[idx, idx, drop = FALSE] %*% t(Tm)
   se_all <- sqrt(pmax(diag(vc), 0))
   se <- sqrt(pmax(diag(vb), 0))
@@ -176,15 +176,15 @@ meta_selection <- function(.data, yi = .yi, vi = .vi, mods = NULL,
   lab <- c(sprintf("p <= %s", cuts[2]),
            sprintf("%s < p <= %s", cuts[2:(nd + 1)], cuts[3:(nd + 2)]))
   sel <- list(
-    tau2 = fit1$par[p + 1], se_tau2 = se_all[p + 1],
+    tau2 = unname(fit1$par[p + 1]), se_tau2 = unname(se_all[p + 1]),
     weights = tibble::tibble(
       interval = lab, k = counts,
-      delta = c(1, fit1$par[p + 1 + seq_len(nd)]),
-      std.error = c(NA_real_, se_all[p + 1 + seq_len(nd)])
+      delta = unname(c(1, fit1$par[p + 1 + seq_len(nd)])),
+      std.error = unname(c(NA_real_, se_all[p + 1 + seq_len(nd)]))
     ),
     lrt = max(lrt, 0), lrt_df = nd,
     lrt_p = stats::pchisq(max(lrt, 0), nd, lower.tail = FALSE),
-    logLik = -fit1$value, unadjusted = c(Tm %*% fit0$par[idx]),
+    logLik = -fit1$value, unadjusted = unname(c(Tm %*% fit0$par[idx])),
     tau2_unadjusted = fit0$par[p + 1], steps = steps,
     alternative = alternative, k = length(y), measure = es_measure(.data)
   )
