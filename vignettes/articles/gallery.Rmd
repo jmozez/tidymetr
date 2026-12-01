@@ -1,0 +1,104 @@
+---
+title: "Gallery"
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4.5, dpi = 110, message = FALSE)
+```
+
+Every display tidymetr draws, with the code. All are ggplot2 objects, so
+`+ theme()`, `+ labs()` and `ggsave()` work as usual.
+
+```{r setup}
+library(tidymetr)
+library(ggplot2)
+bcg <- meta_effect_size(bcg_trials, "RR",
+  event1 = tpos, n1 = tpos + tneg, event2 = cpos, n2 = cpos + cneg,
+  study = author
+)
+fit <- meta_pool(bcg, test = "hksj")
+```
+
+## Forest plot
+
+Study estimates with confidence intervals, squares sized by weight, and the
+pooled estimate as a diamond with the prediction interval.
+
+```{r forest, fig.height = 5.5}
+autoplot(fit)
+```
+
+## Forest plot by subgroup
+
+```{r subgroup, fig.height = 6}
+autoplot(meta_subgroup(bcg, alloc))
+```
+
+## Funnel plot with trim-and-fill
+
+Studies imputed by trim-and-fill are drawn as open circles.
+
+```{r funnel}
+autoplot(meta_trimfill(fit), type = "funnel")
+```
+
+## Baujat plot
+
+Which studies add most to the heterogeneity, and which move the pooled
+estimate most.
+
+```{r baujat}
+autoplot(fit, type = "baujat")
+```
+
+## Radial (Galbraith) plot
+
+```{r radial}
+autoplot(fit, type = "radial")
+```
+
+## Standardised mean differences
+
+Length of hospital stay after stroke in specialist and general care
+(`stroke_los`):
+
+```{r smd, fig.height = 4.5}
+stroke <- meta_effect_size(stroke_los, "SMD",
+  m1 = m1, sd1 = sd1, n1 = n1, m2 = m2, sd2 = sd2, n2 = n2, study = source
+)
+autoplot(meta_pool(stroke))
+```
+
+## Three-level model
+
+Effects of a modified school calendar, with schools nested in districts
+(`school_calendar`):
+
+```{r multilevel}
+ml <- meta_multilevel(school_calendar, cluster = district, yi = yi, vi = vi)
+tidy(ml)
+glance(ml)
+```
+
+## Network meta-analysis
+
+Smoking cessation: four interventions compared in 24 trials
+(`smoking_cessation`).
+
+```{r network}
+pw <- meta_pairwise(smoking_cessation, study = study, treatment = trt,
+  measure = "OR", event = xi, n = ni
+)
+net <- meta_network(pw, study = study, treat1 = treat1, treat2 = treat2,
+  reference = "no_contact", small_values = "bad"  # quitting: larger odds are better
+)
+net
+```
+
+```{r netgraph, fig.height = 5}
+autoplot(net, type = "netgraph")
+```
+
+```{r netforest}
+autoplot(net, type = "forest")
+```

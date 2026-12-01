@@ -41,7 +41,7 @@ repo:
 navbar:
   bg: dark
   structure:
-    left: [reference, ecosystem, search, github]
+    left: [intro, reference, articles, ecosystem, search, github]
     right: []
   components:
     ecosystem:
@@ -88,3 +88,9 @@ footer:
   structure:
     left: [developed_by]
     right: [built_with]
+
+articles:
+  - title: Examples
+    navbar: ~
+    contents:
+      - articles/gallery
