@@ -48,6 +48,7 @@ Suggests:
     clubSandwich,
     hardhat,
     knitr,
+    metadat,
     metafor,
     rmarkdown,
     testthat (>= 3.0.0),
