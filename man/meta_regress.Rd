@@ -67,3 +67,6 @@ In H. Cooper, L. V. Hedges and J. C. Valentine (Eds.), \emph{The Handbook of
 Research Synthesis and Meta-Analysis} (2nd ed., pp. 295-315). Russell
 Sage Foundation.
 }
+\seealso{
+\code{\link[=meta_rve]{meta_rve()}} for cluster-robust (CR2) tests of this fit.
+}

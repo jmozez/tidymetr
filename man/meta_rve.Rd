@@ -18,10 +18,12 @@ meta_rve(
 }
 \arguments{
 \item{.data}{A \code{\link[=new_meta_es]{<meta_es>}} or data frame with effect
-sizes and their sampling variances.}
+sizes and their sampling variances, or a \code{\link[=new_meta_fit]{<meta_fit>}}
+to make robust (see "Robust tests for an existing fit").}
 
 \item{cluster}{<\code{\link[rlang:args_data_masking]{data-masking}}> The cluster
-(usually the study) within which effect sizes are dependent.}
+(usually the study) within which effect sizes are dependent. Optional
+when \code{.data} is a \code{\link[=meta_multilevel]{meta_multilevel()}} fit.}
 
 \item{yi, vi}{<\code{\link[rlang:args_data_masking]{data-masking}}> Effect sizes and
 sampling variances.}
@@ -42,7 +44,8 @@ labels.}
 \value{
 A \code{\link[=new_meta_fit]{<meta_fit>}} whose coefficient table has
 cluster-robust standard errors, Satterthwaite degrees of freedom
-(\code{df}), t statistics, p-values and confidence intervals.
+(\code{df}), t statistics, p-values and confidence intervals. Details of the
+robust inference are in \code{robust} of the fit information.
 }
 \description{
 Fits a meta-analysis or meta-regression of effect sizes that are
@@ -67,6 +70,22 @@ analysis.
 
 Results match \code{metafor::rma.mv()} with \code{clubSandwich::coef_test(vcov = "CR2")} in the test suite.
 }
+\section{Robust tests for an existing fit}{
+
+When \code{.data} is a \code{\link[=new_meta_fit]{<meta_fit>}} from \code{\link[=meta_pool]{meta_pool()}},
+\code{\link[=meta_regress]{meta_regress()}} or \code{\link[=meta_multilevel]{meta_multilevel()}} (without a phylogenetic
+correlation matrix), \code{meta_rve()} does not fit a new model. It keeps the
+estimates and uses the fitted model as the working model (its marginal
+covariance, or \eqn{v_i + \tau^2} for a univariate model), and replaces
+the standard errors, tests and confidence intervals with CR2
+cluster-robust ones with Satterthwaite degrees of freedom, as
+\code{clubSandwich::coef_test(vcov = "CR2")} does for a \code{metafor} model. This
+protects inference when the model ignores or misstates dependence
+between effect sizes. \code{cluster} is a column of the data used for the
+fit; for \code{\link[=meta_multilevel]{meta_multilevel()}} fits it defaults to the outer level. \code{yi},
+\code{vi}, \code{mods}, \code{rho}, \code{model} and \code{study} do not apply.
+}
+
 \examples{
 # Effects of modified school calendars: 56 schools in 11 districts
 fit <- meta_rve(school_calendar, cluster = district, yi = yi, vi = vi)
@@ -75,6 +94,14 @@ fit
 sapply(c(0.4, 0.6, 0.8), function(r) {
   meta_rve(school_calendar, district, yi = yi, vi = vi, rho = r)$estimate
 })
+
+# Robust tests for an existing fit: the multilevel model as working model
+ml <- meta_multilevel(school_calendar, yi = yi, vi = vi,
+  cluster = district, within = school)
+meta_rve(ml)
+# a univariate model that ignores the clustering, made robust
+meta_pool(school_calendar, yi = yi, vi = vi) |>
+  meta_rve(cluster = district)
 }
 \references{
 Pustejovsky, J. E. and Tipton, E. (2018). Small-sample methods for
@@ -89,4 +116,9 @@ Science}, 23(3), 425-438. \doi{10.1007/s11121-021-01246-3}
 Tipton, E. (2015). Small sample adjustments for robust variance
 estimation with meta-regression. \emph{Psychological Methods}, 20(3),
 375-393. \doi{10.1037/met0000011}
+}
+\seealso{
+\code{\link[=meta_multilevel]{meta_multilevel()}} for model-based inference with nested
+effect sizes; \code{\link[=meta_pool]{meta_pool()}} and \code{\link[=meta_regress]{meta_regress()}} for fits that
+\code{meta_rve()} can make robust.
 }

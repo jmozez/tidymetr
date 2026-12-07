@@ -87,3 +87,6 @@ Viechtbauer, W. (2007). Confidence intervals for the amount of
 heterogeneity in meta-analysis. \emph{Statistics in Medicine}, 26(1), 37-52.
 \doi{10.1002/sim.2514}
 }
+\seealso{
+\code{\link[=meta_rve]{meta_rve()}} for cluster-robust (CR2) tests of this fit.
+}

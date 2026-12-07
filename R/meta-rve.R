@@ -22,10 +22,26 @@
 #' Results match `metafor::rma.mv()` with `clubSandwich::coef_test(vcov =
 #' "CR2")` in the test suite.
 #'
+#' @section Robust tests for an existing fit:
+#' When `.data` is a [`<meta_fit>`][new_meta_fit()] from [meta_pool()],
+#' [meta_regress()] or [meta_multilevel()] (without a phylogenetic
+#' correlation matrix), `meta_rve()` does not fit a new model. It keeps the
+#' estimates and uses the fitted model as the working model (its marginal
+#' covariance, or \eqn{v_i + \tau^2} for a univariate model), and replaces
+#' the standard errors, tests and confidence intervals with CR2
+#' cluster-robust ones with Satterthwaite degrees of freedom, as
+#' `clubSandwich::coef_test(vcov = "CR2")` does for a `metafor` model. This
+#' protects inference when the model ignores or misstates dependence
+#' between effect sizes. `cluster` is a column of the data used for the
+#' fit; for [meta_multilevel()] fits it defaults to the outer level. `yi`,
+#' `vi`, `mods`, `rho`, `model` and `study` do not apply.
+#'
 #' @param .data A [`<meta_es>`][new_meta_es()] or data frame with effect
-#'   sizes and their sampling variances.
+#'   sizes and their sampling variances, or a [`<meta_fit>`][new_meta_fit()]
+#'   to make robust (see "Robust tests for an existing fit").
 #' @param cluster <[`data-masking`][rlang::args_data_masking]> The cluster
-#'   (usually the study) within which effect sizes are dependent.
+#'   (usually the study) within which effect sizes are dependent. Optional
+#'   when `.data` is a [meta_multilevel()] fit.
 #' @param yi,vi <[`data-masking`][rlang::args_data_masking]> Effect sizes and
 #'   sampling variances.
 #' @param mods An optional one-sided formula of moderators.
@@ -38,7 +54,8 @@
 #'   labels.
 #' @return A [`<meta_fit>`][new_meta_fit()] whose coefficient table has
 #'   cluster-robust standard errors, Satterthwaite degrees of freedom
-#'   (`df`), t statistics, p-values and confidence intervals.
+#'   (`df`), t statistics, p-values and confidence intervals. Details of the
+#'   robust inference are in `robust` of the fit information.
 #' @references
 #' Pustejovsky, J. E. and Tipton, E. (2018). Small-sample methods for
 #' cluster-robust variance estimation and hypothesis testing in fixed
@@ -52,6 +69,9 @@
 #' Tipton, E. (2015). Small sample adjustments for robust variance
 #' estimation with meta-regression. *Psychological Methods*, 20(3),
 #' 375-393. \doi{10.1037/met0000011}
+#' @seealso [meta_multilevel()] for model-based inference with nested
+#'   effect sizes; [meta_pool()] and [meta_regress()] for fits that
+#'   `meta_rve()` can make robust.
 #' @export
 #' @examples
 #' # Effects of modified school calendars: 56 schools in 11 districts
@@ -61,11 +81,31 @@
 #' sapply(c(0.4, 0.6, 0.8), function(r) {
 #'   meta_rve(school_calendar, district, yi = yi, vi = vi, rho = r)$estimate
 #' })
+#'
+#' # Robust tests for an existing fit: the multilevel model as working model
+#' ml <- meta_multilevel(school_calendar, yi = yi, vi = vi,
+#'   cluster = district, within = school)
+#' meta_rve(ml)
+#' # a univariate model that ignores the clustering, made robust
+#' meta_pool(school_calendar, yi = yi, vi = vi) |>
+#'   meta_rve(cluster = district)
 meta_rve <- function(.data, cluster, yi = .yi, vi = .vi, mods = NULL,
                      rho = 0.8, model = c("CHE", "CE"), level = 0.95,
                      study = NULL) {
-  model <- arg_match(model)
   check_level(level)
+  if (is_meta_fit(.data)) {
+    given <- c(yi = !missing(yi), vi = !missing(vi), mods = !missing(mods),
+               rho = !missing(rho), model = !missing(model),
+               study = !missing(study))
+    if (any(given)) {
+      cli::cli_abort(c(
+        "{.arg {names(given)[given]}} cannot be used with a {.cls meta_fit}.",
+        i = "The fitted model is the working model."
+      ))
+    }
+    return(rve_fitted(.data, enquo(cluster), level))
+  }
+  model <- arg_match(model)
   if (!is.numeric(rho) || length(rho) != 1 || is.na(rho) || rho < 0 ||
         rho > 1) {
     cli::cli_abort("{.arg rho} must be a single number between 0 and 1.")
@@ -117,16 +157,7 @@ meta_rve <- function(.data, cluster, yi = .yi, vi = .vi, mods = NULL,
   res$vb <- rob$vcov
   coefs <- coef_table(res)
   coefs <- tibble::add_column(coefs, df = rob$df, .after = "statistic")
-  low_df <- coefs$term[rob$df < 4]
-  if (length(low_df)) {
-    cli::cli_warn(c(
-      "Fewer than 4 degrees of freedom for {.val {low_df}}.",
-      i = paste(
-        "The robust test is unreliable there (Tipton 2015);",
-        "interpret with care."
-      )
-    ))
-  }
+  warn_low_df(coefs$term, rob$df)
   info <- c(res, list(
     model_type = "multilevel", measure = es_measure(.data),
     study = input$study, data = input$data, cluster = cl,
@@ -138,6 +169,71 @@ meta_rve <- function(.data, cluster, yi = .yi, vi = .vi, mods = NULL,
                   n_clusters = length(cl_levels), df = rob$df)
   ))
   new_meta_fit(coefs, fit = info)
+}
+
+# CR2 robust inference for an existing fit, with the fitted model as the
+# working model.
+rve_fitted <- function(fit, cluster_quo, level) {
+  info <- fit_info(fit)
+  if (is.null(info$X) || isTRUE(info$phylogenetic)) {
+    cli::cli_abort(
+      "{.fn meta_rve} needs a fit from {.fn meta_pool}, \\
+       {.fn meta_regress} or a non-phylogenetic {.fn meta_multilevel}."
+    )
+  }
+  cl <- if (quo_is_missing(cluster_quo) || quo_is_null(cluster_quo)) {
+    info$cluster
+  } else {
+    eval_tidy(cluster_quo, info$data)
+  }
+  if (is.null(cl)) {
+    cli::cli_abort("Give the {.arg cluster} column.")
+  }
+  y <- info$yi
+  if (length(cl) != length(y) || anyNA(cl)) {
+    cli::cli_abort(
+      "{.arg cluster} must have one non-missing value per effect size."
+    )
+  }
+  cl <- as.character(cl)
+  n_clusters <- length(unique(cl))
+  if (n_clusters < 2) {
+    cli::cli_abort("At least two clusters are needed.")
+  }
+  X <- info$X
+  Phi <- if (!is.null(info$V)) info$V else
+    diag(info$vi + (info$tau2 %||% 0), nrow = length(y))
+  rob <- cr2_inference(y, X, Phi, cl, level)
+  coefs <- tibble::tibble(
+    term = colnames(X), estimate = unname(rob$beta),
+    std.error = unname(rob$se), statistic = unname(rob$t),
+    df = unname(rob$df), p.value = unname(rob$p),
+    conf.low = unname(rob$lower), conf.high = unname(rob$upper)
+  )
+  warn_low_df(coefs$term, rob$df)
+  info$se <- rob$se
+  info$zval <- rob$t
+  info$pval <- rob$p
+  info$ci_lb <- rob$lower
+  info$ci_ub <- rob$upper
+  info$vb <- rob$vcov
+  info$level <- level
+  info$robust <- list(type = "CR2", model = "fitted", rho = NA_real_,
+                      n_clusters = n_clusters, df = rob$df)
+  new_meta_fit(coefs, fit = info)
+}
+
+warn_low_df <- function(terms, df) {
+  low_df <- terms[df < 4]
+  if (length(low_df)) {
+    cli::cli_warn(c(
+      "Fewer than 4 degrees of freedom for {.val {low_df}}.",
+      i = paste(
+        "The robust test is unreliable there (Tipton 2015);",
+        "interpret with care."
+      )
+    ))
+  }
 }
 
 # CR2 cluster-robust variance with Satterthwaite degrees of freedom

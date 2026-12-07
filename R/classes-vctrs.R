@@ -456,16 +456,20 @@ print.meta_fit <- function(x, ...) {
     cli::cat_line("# ", info$level * 100, "% prediction interval: [",
                   fmt_num(info$pi_low), ", ", fmt_num(info$pi_high), "]")
   }
-  if (info$test == "hksj") {
-    cli::cat_line("# Inference: Hartung-Knapp-Sidik-Jonkman t tests (df = ",
-                  info$ddf, ")")
-  }
   if (!is.null(info$robust)) {
+    working <- if (identical(info$robust$model, "fitted")) {
+      "working model from the fit"
+    } else {
+      paste0(info$robust$model, " working model (rho = ", info$robust$rho,
+             ")")
+    }
     cli::cat_line(
       "# Inference: cluster-robust (CR2) t tests with Satterthwaite df; ",
-      info$robust$model, " working model (rho = ", info$robust$rho, "), ",
-      info$robust$n_clusters, " clusters"
+      working, ", ", info$robust$n_clusters, " clusters"
     )
+  } else if (info$test == "hksj") {
+    cli::cat_line("# Inference: Hartung-Knapp-Sidik-Jonkman t tests (df = ",
+                  info$ddf, ")")
   }
   print(as_bare_tibble(x), ...)
   invisible(x)
