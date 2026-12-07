@@ -47,7 +47,7 @@ test_that("autoplot() draws network graphs and network forest plots", {
   pw <- meta_pairwise(smoking_cessation, study = study, treatment = trt,
                       measure = "OR", event = xi, n = ni)
   nma <- meta_network(pw, study = study, treat1 = treat1, treat2 = treat2,
-                      reference = "no_contact")
+                      reference = "no_contact", small_values = "bad")
   net <- ggplot2::autoplot(nma)
   fst <- ggplot2::autoplot(nma, type = "forest")
   expect_s3_class(net, "ggplot")

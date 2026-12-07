@@ -14,7 +14,7 @@ meta_network(
   reference = NULL,
   method = "REML",
   level = 0.95,
-  small_values = c("good", "bad")
+  small_values
 )
 }
 \arguments{
@@ -37,7 +37,8 @@ treatment.}
 
 \item{small_values}{Are small (negative) effect sizes \code{"good"} (for
 example fewer adverse events) or \code{"bad"} (for example fewer people who
-quit smoking)? Used for the P-scores.}
+quit smoking)? Required: it sets the direction of the P-scores, and a
+wrong guess reverses the ranking.}
 }
 \value{
 A \code{\link[=new_meta_nma]{<meta_nma>}} with one row per treatment:

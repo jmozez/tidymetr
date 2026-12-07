@@ -92,3 +92,6 @@ models for continuous and categorical characters. \emph{Journal of
 Evolutionary Biology}, 23(3), 494-508.
 \doi{10.1111/j.1420-9101.2009.01915.x}
 }
+\seealso{
+\code{\link[=meta_rve]{meta_rve()}} for cluster-robust (CR2) tests of this fit.
+}

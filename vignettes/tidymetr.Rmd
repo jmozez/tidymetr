@@ -1,0 +1,132 @@
+---
+title: "Get started with tidymetr"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Get started with tidymetr}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4.5,
+  dpi = 110
+)
+```
+
+A meta-analysis has the same steps whatever the field: compute an effect
+size for each study, pool them, ask how much they disagree and why, check
+for small-study effects, and test how much the answer depends on single
+studies. tidymetr does each step with one verb, and every result is a
+tibble that works with dplyr, ggplot2 and the tidymodels.
+
+```{r, message = FALSE}
+library(tidymetr)
+library(dplyr)
+library(ggplot2)
+```
+
+## 1. Effect sizes
+
+The `bcg_trials` data hold the 13 trials of the BCG vaccine against
+tuberculosis (Colditz et al. 1994). Each row is a trial with the number of
+cases in the vaccinated and control arms. `meta_effect_size()` turns them
+into log risk ratios (`.yi`) with their sampling variances (`.vi`):
+
+```{r}
+bcg <- meta_effect_size(
+  bcg_trials, "RR",
+  event1 = tpos, n1 = tpos + tneg,
+  event2 = cpos, n2 = cpos + cneg,
+  study = author
+)
+bcg |> select(author, year, ablat, .yi, .vi)
+```
+
+Other measures use the same call: `"SMD"` (Hedges' g) and `"MD"` from means
+and standard deviations, `"OR"` and `"IRR"` from counts, `"ZCOR"` from
+correlations and `"PLO"` for proportions.
+
+## 2. Pool the studies
+
+`meta_pool()` fits a random-effects model by restricted maximum likelihood.
+The Hartung-Knapp-Sidik-Jonkman adjustment (`test = "hksj"`) gives better
+coverage when there are few studies, and the prediction interval shows
+where the effect of a new study is expected to lie:
+
+```{r}
+fit <- meta_pool(bcg, method = "REML", test = "hksj")
+fit
+```
+
+Back on the risk-ratio scale:
+
+```{r}
+tidy(fit) |>
+  mutate(across(c(estimate, conf.low, conf.high), exp))
+```
+
+The vaccine lowers the risk of tuberculosis by about half (RR 0.49), but
+the studies disagree strongly (I² = 92%), and the prediction interval
+crosses 1: in some settings the vaccine may not work.
+
+```{r forest, fig.height = 5.5}
+autoplot(fit)
+```
+
+## 3. Explain the heterogeneity
+
+Trials far from the equator found larger effects. A meta-regression on
+absolute latitude tests this:
+
+```{r}
+reg <- meta_regress(bcg, ~ ablat)
+tidy(reg)
+glance(reg) |> select(tau2, I2, R2, QM, p.QM)
+```
+
+Latitude explains most of the between-trial variance (R²). Categorical
+moderators are compared with `meta_subgroup()`:
+
+```{r}
+bcg |>
+  mutate(allocation = alloc) |>
+  meta_subgroup(allocation) |>
+  tidy()
+```
+
+## 4. Small-study effects
+
+```{r}
+meta_egger(fit)
+meta_trimfill(fit) |> tidy()
+```
+
+```{r funnel}
+autoplot(meta_trimfill(fit), type = "funnel")
+```
+
+## 5. Sensitivity
+
+Does any single trial drive the result?
+
+```{r}
+meta_leave1out(bcg) |> arrange(estimate) |> head()
+```
+
+## 6. Ask tidyvisor
+
+With [tidyvisor](https://tidyvisor.in4metrix.dev) installed, the fitted
+model is explained in plain sentences, with what to do next and how to
+report it:
+
+```{r, eval = requireNamespace("tidyvisor", quietly = TRUE)}
+met_interpret(fit)
+```
+
+## Reporting
+
+Report the effect measure, the estimator of between-study variance, the
+test (z or Hartung-Knapp), the pooled estimate with its confidence and
+prediction intervals, τ² and I², and follow PRISMA 2020 for the review
+itself. Cite the package with `citation("tidymetr")`.

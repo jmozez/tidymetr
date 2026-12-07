@@ -22,6 +22,7 @@
 #' In H. Cooper, L. V. Hedges and J. C. Valentine (Eds.), *The Handbook of
 #' Research Synthesis and Meta-Analysis* (2nd ed., pp. 295-315). Russell
 #' Sage Foundation.
+#' @seealso [meta_rve()] for cluster-robust (CR2) tests of this fit.
 #' @export
 #' @examples
 #' bcg <- meta_effect_size(bcg_trials, "RR",
@@ -293,6 +294,7 @@ subgroup_common <- function(input, g, method, test, level, measure,
 #' models for continuous and categorical characters. *Journal of
 #' Evolutionary Biology*, 23(3), 494-508.
 #' \doi{10.1111/j.1420-9101.2009.01915.x}
+#' @seealso [meta_rve()] for cluster-robust (CR2) tests of this fit.
 #' @export
 #' @examples
 #' fit <- meta_multilevel(school_calendar, yi = yi, vi = vi,
@@ -347,7 +349,8 @@ meta_multilevel <- function(.data, cluster, yi = .yi, vi = .vi,
                    if (quo_is_null(within_quo)) "effect" else
                      as_label(within_quo))
   res <- mv_engine(input$yi, input$vi, X, list(K1, K2), method = method,
-                   test = test, level = level)
+                   test = test, level = level,
+                   blocks = if (is.null(cor_matrix)) cl else NULL)
   names(res$sigma2) <- level_names
   names(res$I2_levels) <- level_names
   coefs <- coef_table(res)
@@ -404,15 +407,19 @@ check_cor_matrix <- function(cor_matrix, levels, call = caller_env()) {
 
 # Multivariate (multilevel) engine: V = diag(vi) + sum_l sigma2_l K_l.
 mv_engine <- function(yi, vi, X, K, method = "REML", test = "z",
-                      level = 0.95, call = caller_env()) {
+                      level = 0.95, S = NULL, blocks = NULL,
+                      call = caller_env()) {
   k <- length(yi)
   p <- ncol(X)
   if (qr(X)$rank < p) {
     cli::cli_abort("The model matrix is not of full rank.", call = call)
   }
   y <- matrix(yi, ncol = 1)
-  S <- diag(vi, nrow = k)
-  nll <- function(theta) {
+  # sampling covariance: diagonal unless correlated errors are given
+  if (is.null(S)) {
+    S <- diag(vi, nrow = k)
+  }
+  nll_dense <- function(theta) {
     V <- S
     for (l in seq_along(K)) {
       V <- V + theta[l] * K[[l]]
@@ -431,6 +438,46 @@ mv_engine <- function(yi, vi, X, K, method = "REML", test = "z",
     }
     0.5 * out
   }
+  # When V is block-diagonal (independent clusters), the likelihood is a sum
+  # over blocks: factorise each small block instead of the whole k x k V.
+  nll_blocks <- if (!is.null(blocks)) {
+    idx <- split(seq_len(k), factor(blocks, levels = unique(blocks)))
+    Sb <- lapply(idx, function(i) S[i, i, drop = FALSE])
+    Kb <- lapply(idx, function(i) {
+      lapply(K, function(Kl) Kl[i, i, drop = FALSE])
+    })
+    Xb <- lapply(idx, function(i) X[i, , drop = FALSE])
+    yb <- lapply(idx, function(i) y[i, , drop = FALSE])
+    function(theta) {
+      logdet <- 0
+      XtVX <- matrix(0, p, p)
+      XtVy <- matrix(0, p, 1)
+      ytVy <- 0
+      for (b in seq_along(idx)) {
+        V <- Sb[[b]]
+        for (l in seq_along(K)) {
+          V <- V + theta[l] * Kb[[b]][[l]]
+        }
+        L <- tryCatch(chol(V), error = function(e) NULL)
+        if (is.null(L)) {
+          return(1e10)
+        }
+        LX <- backsolve(L, Xb[[b]], transpose = TRUE)
+        Ly <- backsolve(L, yb[[b]], transpose = TRUE)
+        logdet <- logdet + 2 * sum(log(diag(L)))
+        XtVX <- XtVX + crossprod(LX)
+        XtVy <- XtVy + crossprod(LX, Ly)
+        ytVy <- ytVy + sum(Ly^2)
+      }
+      beta <- solve(XtVX, XtVy)
+      out <- logdet + ytVy - c(crossprod(beta, XtVy))
+      if (method == "REML") {
+        out <- out + c(determinant(XtVX, logarithm = TRUE)$modulus)
+      }
+      0.5 * out
+    }
+  }
+  nll <- if (is.null(blocks)) nll_dense else nll_blocks
   start_tau2 <- tau2_estimate(yi, vi, X, "DL", call = call)$tau2
   start <- rep(max(start_tau2, 0.01 * stats::var(yi), 1e-4) / length(K),
                length(K))
@@ -449,7 +496,16 @@ mv_engine <- function(yi, vi, X, K, method = "REML", test = "z",
   for (l in seq_along(K)) {
     V <- V + sigma2[l] * K[[l]]
   }
-  Vinv <- inv_sym(V)
+  Vinv <- if (is.null(blocks)) {
+    inv_sym(V)
+  } else {
+    # block-diagonal V: invert each cluster's block
+    Vi <- matrix(0, k, k)
+    for (i in split(seq_len(k), factor(blocks, levels = unique(blocks)))) {
+      Vi[i, i] <- inv_sym(V[i, i, drop = FALSE])
+    }
+    Vi
+  }
   XtVX <- crossprod(X, Vinv %*% X)
   vb <- inv_sym(XtVX)
   beta <- c(vb %*% crossprod(X, Vinv %*% y))
@@ -481,8 +537,7 @@ mv_engine <- function(yi, vi, X, K, method = "REML", test = "z",
       QMp <- pchisq(QM, length(btt), lower.tail = FALSE)
     }
   }
-  P_fe <- proj_matrix(X, 1 / vi)
-  QE <- c(crossprod(y, P_fe %*% y))
+  QE <- proj_stats(X, 1 / vi, yi)$yPy
   w <- 1 / vi
   v_typical <- (k - 1) * sum(w) / (sum(w)^2 - sum(w^2))
   I2_levels <- 100 * sigma2 / (sum(sigma2) + v_typical)

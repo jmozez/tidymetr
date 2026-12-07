@@ -2,12 +2,13 @@
 % Please edit documentation in R/meta-selection.R
 \name{meta_selection}
 \alias{meta_selection}
-\title{Step-function selection models for publication bias}
+\title{Step-function selection model for publication bias}
 \usage{
 meta_selection(
   .data,
   yi = .yi,
   vi = .vi,
+  mods = NULL,
   steps = 0.025,
   alternative = c("greater", "less"),
   method = c("ML", "FE"),
@@ -15,67 +16,84 @@ meta_selection(
 )
 }
 \arguments{
-\item{.data}{A data frame, \code{\link[=new_meta_es]{<meta_es>}} or
-\code{\link[=new_meta_fit]{<meta_fit>}} from \code{\link[=meta_pool]{meta_pool()}}.}
+\item{.data}{A \code{\link[=new_meta_es]{<meta_es>}} or data frame with effect
+sizes and their sampling variances.}
 
-\item{yi, vi}{<\code{\link[rlang:args_data_masking]{data-masking}}> Columns holding
-the effect sizes and sampling variances. Default to \code{.yi} and \code{.vi}.}
+\item{yi, vi}{<\code{\link[rlang:args_data_masking]{data-masking}}> Effect sizes and
+sampling variances.}
 
-\item{steps}{Increasing cut points on the one-sided p-value scale,
-between 0 and 1.}
+\item{mods}{An optional one-sided formula of moderators.}
 
-\item{alternative}{Direction of the one-sided p-values: \code{"greater"}
-(positive effects are favoured for publication) or \code{"less"}.}
+\item{steps}{Increasing one-sided p-value cut points between 0 and 1.}
 
-\item{method}{\code{"ML"} for a random-effects model or \code{"FE"} for a common
-effect.}
+\item{alternative}{Direction of the expected effect: \code{"greater"} when
+positive effects are the ones authors hope for, \code{"less"} when negative
+effects are (for example a lower risk ratio for a treatment).}
 
-\item{level}{Confidence level for intervals.}
+\item{method}{\code{"ML"} estimates \eqn{\tau^2} by maximum likelihood (a
+random-effects selection model); \code{"FE"} fixes it at 0 (a common-effect
+selection model).}
+
+\item{level}{Confidence level.}
 }
 \value{
-A tibble with one row per parameter: \code{overall} (the adjusted
-mean), \code{tau2} and one weight per p-value interval after the first,
-with \code{estimate}, \code{std.error}, \code{statistic} and \code{p.value} (against 0 for
-the mean and 1 for the weights) and Wald intervals. Attributes hold
-the likelihood-ratio test (\code{"lrt"}), the unadjusted estimate
-(\code{"unadjusted"}) and the number of studies in each interval
-(\code{"k_per_interval"}).
+A tibble of class \code{meta_selection} with the coefficients
+(\code{term}, \code{estimate}, \code{std.error}, \code{statistic}, \code{p.value}, \code{conf.low},
+\code{conf.high}); the selection weights, \eqn{\tau^2}, the
+likelihood-ratio test and the unadjusted estimate are in attribute
+\code{"selection"}, and \code{\link[=glance]{glance()}} returns them in one row.
 }
 \description{
-\code{meta_selection()} fits the Vevea and Hedges (1995) selection model, in
-which the chance that a study is published depends on its one-sided
-p-value through a step function. The p-value scale is cut at \code{steps}
-and the relative publication probability (weight) of each interval is
-estimated together with the mean effect and \eqn{\tau^2} by maximum
-likelihood; the first interval has weight 1. With the default single
-cut at 0.025 this is the three-parameter selection model (3PSM), which
-performs well in comparisons of bias corrections (McShane, Bockenholt
-and Hansen 2016; Carter et al. 2019). A likelihood-ratio test compares
-the model with the unadjusted random-effects model fitted by maximum
-likelihood. Results match \code{metafor::selmodel()} with
-\code{type = "stepfun"}.
+Fits the random-effects step-function selection model of Vevea and Hedges
+(1995). Studies are assumed to be published with a probability that
+depends on their one-sided p-value: a study with p below the first step
+(by default 0.025, a significant two-sided result in the expected
+direction) has relative probability 1, and studies in each later
+interval have relative probability \eqn{\delta_j}, estimated by maximum
+likelihood together with the mean effect (or meta-regression
+coefficients) and \eqn{\tau^2}. With one step this is the
+three-parameter selection model (3PSM), which performs well among
+publication-bias adjustments in simulations (Carter et al. 2019) and is
+one of the two components of robust Bayesian meta-analysis (Bartos et al.
+2023). A likelihood-ratio test compares it with the model without
+selection.
 }
 \details{
-Selection models need a reasonable number of studies in each p-value
-interval; intervals with fewer than 3 studies give unstable weights and
-a warning.
+With \code{method = "FE"}, \eqn{\tau^2} is fixed at 0 and the model is a
+common-effect selection model (Hedges 1992); the model without selection
+it is compared with is then a common-effect model too.
+
+Selection models need p-values in every interval; with few studies
+(fewer than about 20) estimates are unstable, so report the adjusted
+estimate as a sensitivity analysis beside the unadjusted one.
+
+Results match \code{metafor::selmodel(type = "stepfun")} in the test suite.
 }
 \examples{
-adh <- meta_effect_size(adherence_cor, "ZCOR", r = ri, n = ni)
-meta_selection(adh)
+# Conscientiousness and medication adherence: positive correlations
+es <- meta_effect_size(adherence_cor, "ZCOR", r = ri, n = ni)
+sel <- meta_selection(es, alternative = "greater")
+sel
+glance(sel)
+# common-effect selection model
+meta_selection(es, method = "FE")
 }
 \references{
+Hedges, L. V. (1992). Modeling publication selection effects in
+meta-analysis. \emph{Statistical Science}, 7(2), 246-255.
+\doi{10.1214/ss/1177011364}
+
 Vevea, J. L. and Hedges, L. V. (1995). A general linear model for
 estimating effect size in the presence of publication bias.
 \emph{Psychometrika}, 60(3), 419-435. \doi{10.1007/BF02294384}
 
-McShane, B. B., Bockenholt, U. and Hansen, K. T. (2016). Adjusting for
-publication bias in meta-analysis: an evaluation of selection methods
-and some cautionary notes. \emph{Perspectives on Psychological Science},
-11(5), 730-749. \doi{10.1177/1745691616662243}
+Carter, E. C., Schonbrodt, F. D., Gervais, W. M. and Hilgard, J. (2019).
+Correcting for bias in psychology: a comparison of meta-analytic methods.
+\emph{Advances in Methods and Practices in Psychological Science}, 2(2),
+115-144. \doi{10.1177/2515245919847196}
 
-Carter, E. C., Schonbrodt, F. D., Gervais, W. M. and Hilgard, J.
-(2019). Correcting for bias in psychology: a comparison of
-meta-analytic methods. \emph{Advances in Methods and Practices in
-Psychological Science}, 2(2), 115-144. \doi{10.1177/2515245919847196}
+Bartos, F., Maier, M., Wagenmakers, E.-J., Doucouliagos, H. and Stanley,
+T. D. (2023). Robust Bayesian meta-analysis: model-averaging across
+complementary publication bias adjustment methods. \emph{Research Synthesis
+Methods}, 14(1), 99-116. \doi{10.1002/jrsm.1594}
 }
