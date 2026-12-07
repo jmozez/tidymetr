@@ -1,5 +1,7 @@
 # tidymetr (development version)
 
+* Installation instructions now recommend r-universe binaries, and there
+  is a new Installation and troubleshooting article.
 * New `meta_robust()` gives cluster-robust standard errors with the CR2
   small-sample correction and Satterthwaite degrees of freedom (Tipton
   2015; Pustejovsky and Tipton 2018) for pooled, meta-regression and
