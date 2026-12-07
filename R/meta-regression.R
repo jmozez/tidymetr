@@ -22,6 +22,7 @@
 #' In H. Cooper, L. V. Hedges and J. C. Valentine (Eds.), *The Handbook of
 #' Research Synthesis and Meta-Analysis* (2nd ed., pp. 295-315). Russell
 #' Sage Foundation.
+#' @seealso [meta_rve()] for cluster-robust (CR2) tests of this fit.
 #' @export
 #' @examples
 #' bcg <- meta_effect_size(bcg_trials, "RR",
@@ -293,6 +294,7 @@ subgroup_common <- function(input, g, method, test, level, measure,
 #' models for continuous and categorical characters. *Journal of
 #' Evolutionary Biology*, 23(3), 494-508.
 #' \doi{10.1111/j.1420-9101.2009.01915.x}
+#' @seealso [meta_rve()] for cluster-robust (CR2) tests of this fit.
 #' @export
 #' @examples
 #' fit <- meta_multilevel(school_calendar, yi = yi, vi = vi,
