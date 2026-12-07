@@ -87,12 +87,6 @@ navbar:
       aria-label: Source code on GitHub
       href: https://github.com/jmozez/tidymetr
 
-articles:
-  - title: Getting started
-    navbar: ~
-    contents:
-      - articles/installation
-
 home:
   title: "tidymetr: Tidy Meta-Analysis and Evidence Synthesis"
   sidebar:
@@ -104,6 +98,10 @@ footer:
     right: [built_with]
 
 articles:
+  - title: Getting started
+    navbar: ~
+    contents:
+      - articles/installation
   - title: Examples
     navbar: ~
     contents:

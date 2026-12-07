@@ -1,5 +1,7 @@
 # tidymetr (development version)
 
+* Installation instructions now recommend r-universe binaries, and there
+  is a new Installation and troubleshooting article.
 * New `meta_rve()`: robust variance estimation for dependent effect sizes
   (several outcomes per study), with the correlated and hierarchical
   effects working model (Pustejovsky and Tipton 2022), CR2 cluster-robust
