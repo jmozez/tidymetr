@@ -1,10 +1,11 @@
 
 <!-- README.md is generated from README.Rmd. Please edit that file. -->
 
-# tidymetr
+# tidymetr <a href="https://tidymetr.in4metrix.dev/"><img src="man/figures/logo.png" align="right" height="139" alt="tidymetr website" /></a>
 
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/jmozez/tidymetr/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/jmozez/tidymetr/actions/workflows/R-CMD-check.yaml)
+[![Test coverage](https://github.com/jmozez/tidymetr/actions/workflows/test-coverage.yaml/badge.svg)](https://github.com/jmozez/tidymetr/actions/workflows/test-coverage.yaml)
 [![Lint](https://github.com/jmozez/tidymetr/actions/workflows/lint.yaml/badge.svg)](https://github.com/jmozez/tidymetr/actions/workflows/lint.yaml)
 [![Website deploy](https://github.com/jmozez/tidymetr/actions/workflows/vercel.yaml/badge.svg)](https://github.com/jmozez/tidymetr/actions/workflows/vercel.yaml)
 [![GitHub](https://img.shields.io/badge/source-GitHub-181717?logo=github)](https://github.com/jmozez/tidymetr)
@@ -147,6 +148,15 @@ autoplot(fit, type = "forest")
 ```
 
 <img src="man/figures/README-forest-1.png" alt="" width="100%" />
+
+## Ask tidyvisor
+
+With [tidyvisor](https://tidyvisor.in4metrix.dev) installed, `tidyvisor(fit)`
+(or `met_interpret(fit)` directly) explains a fitted model in plain
+sentences: the pooled effect and its prediction interval, what to do next
+(moderators, small-study effects, sensitivity) and how to report it,
+with a Results sentence, figure and methods for the paper. `met_advise()`
+recommends the analysis before it is run.
 
 ## Network meta-analysis
 

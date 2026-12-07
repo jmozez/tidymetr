@@ -82,7 +82,8 @@ test_that("meta_fit and meta_nma classes behave like tibbles", {
   expect_s3_class(vctrs::vec_ptype2(fit, tibble::tibble()), "tbl_df")
   pw <- meta_pairwise(smoking_cessation, study = study, treatment = trt,
                       measure = "OR", event = xi, n = ni)
-  nma <- meta_network(pw, study = study, treat1 = treat1, treat2 = treat2)
+  nma <- meta_network(pw, study = study, treat1 = treat1, treat2 = treat2,
+                      small_values = "bad")
   expect_true(is_meta_nma(nma))
   expect_s3_class(dplyr::arrange(nma, pscore), "meta_nma")
   expect_false(is_meta_nma(dplyr::select(nma, pscore)))
@@ -104,7 +105,8 @@ test_that("print and format methods run", {
   pw <- meta_pairwise(smoking_cessation, study = study, treatment = trt,
                       measure = "OR", event = xi, n = ni)
   expect_output(
-    print(meta_network(pw, study = study, treat1 = treat1, treat2 = treat2)),
+    print(meta_network(pw, study = study, treat1 = treat1, treat2 = treat2,
+                       small_values = "bad")),
     "Network meta-analysis"
   )
 })

@@ -29,6 +29,7 @@ is returned by \link[=tidy.meta_nma]{tidy()} and \link[=glance.meta_nma]{glance(
 \examples{
 pw <- meta_pairwise(smoking_cessation, study = study, treatment = trt,
   measure = "OR", event = xi, n = ni)
-nma <- meta_network(pw, study = study, treat1 = treat1, treat2 = treat2)
+nma <- meta_network(pw, study = study, treat1 = treat1, treat2 = treat2,
+                    small_values = "bad")
 is_meta_nma(nma)
 }

@@ -305,7 +305,8 @@ vec_cast.tbl_df.meta_fit <- function(x, to, ...) {
 #' @examples
 #' pw <- meta_pairwise(smoking_cessation, study = study, treatment = trt,
 #'   measure = "OR", event = xi, n = ni)
-#' nma <- meta_network(pw, study = study, treat1 = treat1, treat2 = treat2)
+#' nma <- meta_network(pw, study = study, treat1 = treat1, treat2 = treat2,
+#'                     small_values = "bad")
 #' is_meta_nma(nma)
 new_meta_nma <- function(x, nma = list()) {
   x <- as_bare_tibble(x)
@@ -455,7 +456,18 @@ print.meta_fit <- function(x, ...) {
     cli::cat_line("# ", info$level * 100, "% prediction interval: [",
                   fmt_num(info$pi_low), ", ", fmt_num(info$pi_high), "]")
   }
-  if (info$test == "hksj") {
+  if (!is.null(info$robust)) {
+    working <- if (identical(info$robust$model, "fitted")) {
+      "working model from the fit"
+    } else {
+      paste0(info$robust$model, " working model (rho = ", info$robust$rho,
+             ")")
+    }
+    cli::cat_line(
+      "# Inference: cluster-robust (CR2) t tests with Satterthwaite df; ",
+      working, ", ", info$robust$n_clusters, " clusters"
+    )
+  } else if (info$test == "hksj") {
     cli::cat_line("# Inference: Hartung-Knapp-Sidik-Jonkman t tests (df = ",
                   info$ddf, ")")
   }

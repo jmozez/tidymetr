@@ -32,7 +32,7 @@ test_that("common-effect NMA matches GLS in metafor::rma.mv()", {
   skip_if_not_installed("metafor")
   nma <- meta_network(smoking_pw(), study = study, treat1 = treat1,
                       treat2 = treat2, reference = "no_contact",
-                      method = "FE")
+                      method = "FE", small_values = "bad")
   b <- attr(nma, "nma")$basic
   X <- b$X[, setdiff(colnames(b$X), "no_contact")]
   ref <- metafor::rma.mv(b$y, b$S, mods = X, intercept = FALSE,
@@ -50,7 +50,8 @@ test_that("common-effect NMA matches GLS in metafor::rma.mv()", {
 test_that("random-effects NMA matches rma.mv() with a consistent tau2", {
   skip_if_not_installed("metafor")
   nma <- meta_network(smoking_pw(), study = study, treat1 = treat1,
-                      treat2 = treat2, reference = "no_contact")
+                      treat2 = treat2, reference = "no_contact",
+                      small_values = "bad")
   b <- attr(nma, "nma")$basic
   X <- b$X[, setdiff(colnames(b$X), "no_contact")]
   dd <- data.frame(y = b$y, study = b$study, row = seq_along(b$y))
@@ -67,7 +68,7 @@ test_that("random-effects NMA matches rma.mv() with a consistent tau2", {
 test_that("three-arm studies keep their within-study covariance", {
   pw <- smoking_pw()
   nma <- meta_network(pw, study = study, treat1 = treat1, treat2 = treat2,
-                      reference = "no_contact")
+                      reference = "no_contact", small_values = "bad")
   b <- attr(nma, "nma")$basic
   rows <- which(b$study == "2")
   expect_length(rows, 2)
@@ -120,29 +121,49 @@ test_that("meta_network() checks its input", {
   drop <- pw$study == 2 & pw$treat1 == "ind_counseling"
   expect_error(meta_network(pw[!drop, ],
                             study = study, treat1 = treat1,
-                            treat2 = treat2), "every pairwise")
+                            treat2 = treat2,
+                            small_values = "bad"), "every pairwise")
   two <- pw[pw$treat1 %in% c("no_contact", "ind_counseling") &
               pw$treat2 %in% c("no_contact", "ind_counseling"), ]
   expect_error(meta_network(two, study = study, treat1 = treat1,
-                            treat2 = treat2), "at least three")
+                            treat2 = treat2,
+                            small_values = "bad"), "at least three")
   disc <- data.frame(s = 1:4, a = c("A", "A", "C", "C"),
                      b = c("B", "B", "D", "D"), y = 0.1, v = 0.1)
   expect_error(meta_network(disc, study = s, treat1 = a, treat2 = b,
-                            yi = y, vi = v), "not connected")
+                            yi = y, vi = v,
+                            small_values = "bad"), "not connected")
   expect_error(meta_network(pw, study = study, treat1 = treat1,
-                            treat2 = treat2, reference = "x"),
+                            treat2 = treat2, reference = "x",
+                            small_values = "bad"),
                "not in the network")
   self <- pw
   self$treat2[1] <- self$treat1[1]
   expect_error(meta_network(self, study = study, treat1 = treat1,
-                            treat2 = treat2), "itself")
+                            treat2 = treat2, small_values = "bad"), "itself")
 })
 
 test_that("the default reference is the most connected treatment", {
   nma <- meta_network(smoking_pw(), study = study, treat1 = treat1,
-                      treat2 = treat2)
+                      treat2 = treat2, small_values = "bad")
   expect_identical(glance(nma)$reference, "ind_counseling")
   aug <- augment(nma)
   expect_equal(nrow(aug), 28)
   expect_equal(aug$.resid, aug$yi - aug$.fitted)
+})
+
+test_that("meta_network() asks which direction is good", {
+  expect_error(
+    meta_network(smoking_pw(), study = study, treat1 = treat1, treat2 = treat2),
+    "small_values"
+  )
+  good <- meta_network(smoking_pw(), study = study, treat1 = treat1,
+                       treat2 = treat2, reference = "no_contact",
+                       small_values = "good")
+  bad <- meta_network(smoking_pw(), study = study, treat1 = treat1,
+                      treat2 = treat2, reference = "no_contact",
+                      small_values = "bad")
+  # quitting is good: with small_values = "bad", no contact ranks last
+  expect_identical(bad$treatment[which.min(bad$pscore)], "no_contact")
+  expect_equal(good$pscore, 1 - bad$pscore, tolerance = 1e-8)
 })
