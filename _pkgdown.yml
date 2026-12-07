@@ -41,9 +41,14 @@ repo:
 navbar:
   bg: dark
   structure:
-    left: [intro, reference, articles, ecosystem, search, github]
+    left: [intro, install, reference, articles, ecosystem, search, github]
     right: []
   components:
+    install:
+      text: Install
+      icon: fa-download
+      aria-label: Installation and troubleshooting
+      href: articles/installation.html
     ecosystem:
       text: Ecosystem
       icon: fa-cubes
@@ -81,6 +86,12 @@ navbar:
       icon: fa-github
       aria-label: Source code on GitHub
       href: https://github.com/jmozez/tidymetr
+
+articles:
+  - title: Getting started
+    navbar: ~
+    contents:
+      - articles/installation
 
 home:
   title: "tidymetr: Tidy Meta-Analysis and Evidence Synthesis"
