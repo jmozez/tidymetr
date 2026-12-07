@@ -42,12 +42,31 @@ The estimators are written in base R and are checked against
 
 ## Installation
 
-Install the development version from GitHub with:
+The quickest and most reliable way to install `tidymetr` is from r-universe,
+which serves ready-made binaries for Windows and macOS. You do not need
+Rtools, Xcode or a compiler:
 
 ```r
-# install.packages("pak")
-pak::pak("jmozez/tidymetr")
+install.packages(
+  "tidymetr",
+  repos = c("https://jmozez.r-universe.dev", "https://cloud.r-project.org")
+)
 ```
+
+Listing both repositories means every dependency also arrives as a
+binary from CRAN. tidymetr itself is pure R, so even a source install of
+it needs no compiler. Binaries are built for the current R release and
+the one before it, so update R first if you are more than a release
+behind. If anything goes wrong, see
+[Installation and troubleshooting](https://tidymetr.in4metrix.dev/articles/installation.html).
+
+**For developers only:** installing from GitHub with
+`pak::pak("jmozez/tidymetr")` or `remotes::install_github("jmozez/tidymetr")`
+builds from source, and may build dependencies from source too. On
+Windows that can need
+[Rtools](https://cran.r-project.org/bin/windows/Rtools/), and on macOS
+the Xcode command-line tools (and gfortran for some packages). Most
+users should use the r-universe line above instead.
 
 ## What it does
 
@@ -152,7 +171,15 @@ See the help page of each dataset for the full citation.
 ## Companion advisor
 
 [tidyvisor](https://github.com/jmozez/tidyvisor) is an optional companion
-advisor for tidymetr. It is not required to use this package.
+advisor for tidymetr. It is not required to use this package. Install it
+from r-universe in the same way:
+
+```r
+install.packages(
+  "tidyvisor",
+  repos = c("https://jmozez.r-universe.dev", "https://cloud.r-project.org")
+)
+```
 
 ## Licence
 

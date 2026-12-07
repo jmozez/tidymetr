@@ -41,9 +41,14 @@ repo:
 navbar:
   bg: dark
   structure:
-    left: [intro, reference, articles, ecosystem, search, github]
+    left: [intro, install, reference, articles, ecosystem, search, github]
     right: []
   components:
+    install:
+      text: Install
+      icon: fa-download
+      aria-label: Installation and troubleshooting
+      href: articles/installation.html
     ecosystem:
       text: Ecosystem
       icon: fa-cubes
@@ -93,6 +98,10 @@ footer:
     right: [built_with]
 
 articles:
+  - title: Getting started
+    navbar: ~
+    contents:
+      - articles/installation
   - title: Examples
     navbar: ~
     contents:
