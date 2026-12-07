@@ -11,6 +11,7 @@ meta_selection(
   mods = NULL,
   steps = 0.025,
   alternative = c("greater", "less"),
+  method = c("ML", "FE"),
   level = 0.95
 )
 }
@@ -28,6 +29,10 @@ sampling variances.}
 \item{alternative}{Direction of the expected effect: \code{"greater"} when
 positive effects are the ones authors hope for, \code{"less"} when negative
 effects are (for example a lower risk ratio for a treatment).}
+
+\item{method}{\code{"ML"} estimates \eqn{\tau^2} by maximum likelihood (a
+random-effects selection model); \code{"FE"} fixes it at 0 (a common-effect
+selection model).}
 
 \item{level}{Confidence level.}
 }
@@ -54,6 +59,10 @@ one of the two components of robust Bayesian meta-analysis (Bartos et al.
 selection.
 }
 \details{
+With \code{method = "FE"}, \eqn{\tau^2} is fixed at 0 and the model is a
+common-effect selection model (Hedges 1992); the model without selection
+it is compared with is then a common-effect model too.
+
 Selection models need p-values in every interval; with few studies
 (fewer than about 20) estimates are unstable, so report the adjusted
 estimate as a sensitivity analysis beside the unadjusted one.
@@ -66,8 +75,14 @@ es <- meta_effect_size(adherence_cor, "ZCOR", r = ri, n = ni)
 sel <- meta_selection(es, alternative = "greater")
 sel
 glance(sel)
+# common-effect selection model
+meta_selection(es, method = "FE")
 }
 \references{
+Hedges, L. V. (1992). Modeling publication selection effects in
+meta-analysis. \emph{Statistical Science}, 7(2), 246-255.
+\doi{10.1214/ss/1177011364}
+
 Vevea, J. L. and Hedges, L. V. (1995). A general linear model for
 estimating effect size in the presence of publication bias.
 \emph{Psychometrika}, 60(3), 419-435. \doi{10.1007/BF02294384}
