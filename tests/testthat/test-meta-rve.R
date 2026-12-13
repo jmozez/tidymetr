@@ -8,8 +8,12 @@ test_that("meta_rve() matches rma.mv() with clubSandwich CR2 tests", {
       cluster = district, obs = study, rho = rho, data = d
     )
     for (model in c("CHE", "CE")) {
-      f <- meta_rve(d, cluster = district, yi = yi, vi = vi, mods = ~x,
-                    rho = rho, model = model)
+      # With few districts some tests have under 4 degrees of freedom, which
+      # meta_rve() rightly warns about; the comparison with clubSandwich holds
+      f <- suppressWarnings(meta_rve(d,
+        cluster = district, yi = yi, vi = vi, mods = ~x,
+        rho = rho, model = model
+      ))
       random <- if (model == "CHE") ~ 1 | district / study else ~ 1 | district
       m <- metafor::rma.mv(yi, V, mods = ~x, random = random, data = d)
       ct <- clubSandwich::coef_test(m, vcov = "CR2", cluster = d$district)
