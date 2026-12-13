@@ -19,8 +19,11 @@ test_that("Hedges' g and mean differences match metafor", {
   skip_if_not_installed("metafor")
   g <- meta_effect_size(stroke_los, "SMD", m1 = m1, sd1 = sd1, n1 = n1,
                         m2 = m2, sd2 = sd2, n2 = n2)
-  ref <- metafor::escalc("SMD", m1i = m1, sd1i = sd1, n1i = n1, m2i = m2,
-                         sd2i = sd2, n2i = n2, data = stroke_los)
+  # metafor flags the large SMDs in this example as possible SE/SD mix-ups
+  ref <- suppressWarnings(metafor::escalc(
+    "SMD", m1i = m1, sd1i = sd1, n1i = n1, m2i = m2,
+    sd2i = sd2, n2i = n2, data = stroke_los
+  ))
   expect_equal(g$.yi, c(ref$yi))
   expect_equal(g$.vi, c(ref$vi))
   md <- meta_effect_size(stroke_los, "MD", m1 = m1, sd1 = sd1, n1 = n1,
