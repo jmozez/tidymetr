@@ -1,4 +1,4 @@
-# tidymetr (development version)
+# tidymetr 0.1.0
 
 * Installation instructions now recommend r-universe binaries, and there
   is a new Installation and troubleshooting article.
@@ -36,8 +36,6 @@
   smoking, where it ranked "no contact" first.
 * `met_advise()` and `met_interpret()` advise on and explain meta-analyses,
   for tidyvisor.
-
-# tidymetr 0.1.0
 
 * Initial version: effect sizes, pooled models (FE, REML, ML, DL, PM and SJ)
   with HKSJ tests and prediction intervals, meta-regression, subgroup and
