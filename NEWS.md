@@ -1,4 +1,4 @@
-# tidymetr (development version)
+# tidymetr 0.1.1
 
 * `met_interpret()` now explains subgroup analyses from `meta_subgroup()`:
   the pooled effect in each subgroup, the test of subgroup differences and
