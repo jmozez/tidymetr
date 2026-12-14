@@ -32,6 +32,21 @@ test_that("met_interpret() explains a pooled model in sentences", {
 test_that("met_interpret() explains moderators and networks", {
   r <- met_interpret(meta_regress(bcg, ~ablat))
   expect_true(any(grepl("QM", r$sections$Moderators)))
+  sg <- meta_subgroup(bcg, group = alloc)
+  si <- met_interpret(sg)$sections
+  expect_match(si$Subgroups[1], "subgroup of alloc", fixed = TRUE)
+  expect_length(si$Subgroups, 6)
+  rr <- met_num(exp(sg$estimate[sg$term == "random"]))
+  expect_match(si$Subgroups[3], paste0("random: ", rr), fixed = TRUE)
+  expect_match(si$Subgroups[5], "Q(2) = 1.86", fixed = TRUE)
+  expect_match(si$Subgroups[5], "do not differ clearly")
+  expect_true(any(grepl("alternate, systematic", si$`After the overall test`)))
+  common <- meta_subgroup(bcg, group = alloc, tau2 = "common")
+  sc <- met_interpret(common)$sections
+  expect_match(sc$Subgroups[6], "share one between-study variance")
+  hksj <- meta_subgroup(bcg, group = alloc, tau2 = "common", test = "hksj")
+  sh <- met_interpret(hksj)$sections
+  expect_match(sh$Subgroups[5], "F(2, 10) = ", fixed = TRUE)
   pw <- meta_pairwise(smoking_cessation,
     study = study, treatment = trt,
     measure = "OR", event = xi, n = ni

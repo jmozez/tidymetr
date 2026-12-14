@@ -164,6 +164,9 @@ print.met_interpretation <- function(x, ...) {
 #' @export
 met_interpret.meta_fit <- function(x, ...) {
   f <- attr(x, "fit", exact = TRUE)
+  if (identical(f$model_type, "subgroup")) {
+    return(met_interpret_subgroup(x, f))
+  }
   m <- f$measure
   nm <- met_measure_name(m)
   k <- f$k
@@ -229,6 +232,47 @@ met_interpret.meta_fit <- function(x, ...) {
     met_methods("the moderators and when they were chosen, the model and the test")
   )
   met_interp(list(Moderators = Filter(Negate(is.null), lines)), after, paper, list(fit = x))
+}
+
+# Subgroup analyses: one pooled effect per subgroup and the test of the
+# difference between them
+met_interpret_subgroup <- function(x, f) {
+  m <- f$measure
+  nm <- met_measure_name(m)
+  lvl <- round(100 * f$level)
+  b <- function(v) met_num(met_back(v, m))
+  test <- if (identical(f$test_between, "F")) {
+    sprintf("F(%d, %d) = %s", f$df_between, f$ddf, met_num(f$Q_between))
+  } else {
+    sprintf("Q(%d) = %s", f$df_between, met_num(f$Q_between))
+  }
+  differ <- !is.na(f$p_between) && f$p_between < 0.05
+  het <- if ("I2" %in% names(x)) sprintf(", I^2 = %s%%", met_num(x$I2)) else ""
+  lines <- c(
+    sprintf("Pooled %s in each subgroup of %s:", nm, f$group_name),
+    sprintf("%s: %s (%d%% CI %s to %s), %d studies%s.", x$term, b(x$estimate), lvl, b(x$conf.low), b(x$conf.high), x$k, het),
+    sprintf(
+      "Test of subgroup differences: %s, %s. %s", test, met_p(f$p_between),
+      if (differ) "The pooled effect differs between subgroups." else "The subgroups do not differ clearly; this is not evidence that they are the same."
+    ),
+    if (identical(f$tau2_type, "common")) {
+      sprintf("The subgroups share one between-study variance, tau^2 = %s.", met_num(f$tau2))
+    } else {
+      "Each subgroup has its own between-study variance (tau^2), so its pooled effect and interval come from its own studies."
+    }
+  )
+  few <- x$term[x$k < 5]
+  after <- c(
+    "Compare the subgroups by the test of differences, not by whether each subgroup's effect is significant on its own.",
+    if (length(few)) sprintf("Subgroups with fewer than 5 studies (%s): tau^2 within them is poorly estimated; consider tau2 = \"common\".", paste(few, collapse = ", ")),
+    "A subgroup analysis compares studies, not people: the subgroups may differ in other ways (confounding). Treat it as exploratory unless it was named in the protocol."
+  )
+  paper <- c(
+    sprintf("Results: 'The pooled %s did %sdiffer between subgroups of %s (%s, %s).'", nm, if (differ) "" else "not ", f$group_name, test, met_p(f$p_between)),
+    "Figure: a forest plot with the studies grouped by subgroup and a pooled estimate for each:", "autoplot(fit)", met_save, met_fig_rules,
+    met_methods(sprintf("the subgrouping variable and when it was chosen, the model (%s between-study variance), the test of subgroup differences", if (identical(f$tau2_type, "common")) "a common" else "a separate"))
+  )
+  met_interp(list(Subgroups = lines), after, paper, list(fit = x))
 }
 
 #' @export

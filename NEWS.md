@@ -1,3 +1,11 @@
+# tidymetr (development version)
+
+* `met_interpret()` now explains subgroup analyses from `meta_subgroup()`:
+  the pooled effect in each subgroup, the test of subgroup differences and
+  what it does and does not show. Before, it failed with "non-numeric
+  argument to mathematical function", so tidyvisor could not explain them
+  either.
+
 # tidymetr 0.1.0
 
 * Installation instructions now recommend r-universe binaries, and there
